@@ -1,0 +1,9 @@
+module.exports = {
+  // ...existing config...
+  plugins: ["jsx-a11y"],
+  extends: [
+    // ...other extends...
+    "plugin:jsx-a11y/recommended",
+  ],
+  // ...rest...
+};

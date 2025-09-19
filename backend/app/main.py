@@ -1,0 +1,70 @@
+"""
+Main FastAPI application for Chat AI Widget Backend
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.chat import router as chat_router
+from app.api.v1.ws import router as ws_router
+from app.core.config import settings
+from app.core.logging import configure_logging, get_logger
+from app.database.connection import close_db, get_db, init_db
+
+# Configure logging
+configure_logging()
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager"""
+    logger.info(
+        "Starting Chat AI Widget Backend", version=settings.api.version
+    )
+
+    # Initialize database
+    try:
+        await init_db()
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error("Failed to initialize database", error=str(e))
+        raise
+
+    yield
+
+    # Cleanup
+    logger.info("Shutting down Chat AI Widget Backend")
+    await close_db()
+
+
+# Create FastAPI application
+app = FastAPI(
+    title=settings.global_.project_name,
+    version=settings.api.version,
+    description="Backend for AI-powered chat widget for e-commerce",
+    lifespan=lifespan,
+    docs_url=f"/api/{settings.api.version}/docs",
+    redoc_url=f"/api/{settings.api.version}/redoc",
+    openapi_url=f"/api/{settings.api.version}/openapi.json",
+)
+
+# Add CORS middleware
+cors_origins_list = [
+    origin.strip()
+    for origin in settings.security.cors_origins.split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include API routers
+app.include_router(chat_router, prefix=f"/api/{settings.api.version}")
+app.include_router(ws_router)

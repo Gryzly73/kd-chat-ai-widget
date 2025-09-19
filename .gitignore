@@ -1,0 +1,11 @@
+__pycache__/
+.vscode/
+.venv/
+.git
+.cursor
+.continue
+*.env*
+!.env.sample
+
+*temp*
+*.log*

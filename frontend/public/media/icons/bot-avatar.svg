@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>ROBOT OUTLINE</title>
+  <g stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Robot body base -->
+    <path d="M96.38,93.44v9.91H31.62V93.44A18.07,18.07,0,0,1,49.69,75.37H78.31A18.07,18.07,0,0,1,96.38,93.44Z"/>
+    
+    <!-- Robot head/main body -->
+    <rect x="40.5" y="42.017" width="47" height="33.358" rx="4.332" ry="4.332"/>
+    
+    <!-- Robot antenna/top element -->
+    <path d="M71.912,35.854a1.74,1.74,0,0,1-1.237-.512,9.452,9.452,0,0,0-13.35,0,1.75,1.75,0,0,1-2.475-2.475,12.954,12.954,0,0,1,18.3,0,1.75,1.75,0,0,1-1.237,2.987Z"/>
+    <circle cx="64" cy="42.017" r="4.62"/>
+    
+    <!-- Robot arms -->
+    <rect x="34.625" y="50.633" width="5.875" height="16.125"/>
+    <rect x="87.5" y="50.633" width="5.875" height="16.125"/>
+    
+    <!-- Robot eyes -->
+    <circle cx="54.105" cy="55.598" r="3.098"/>
+    <circle cx="73.895" cy="55.598" r="3.098"/>
+    
+    <!-- Robot mouth -->
+    <path d="M67.167,68.508H60.833a1.75,1.75,0,0,1,0-3.5h6.334a1.75,1.75,0,0,1,0,3.5Z"/>
+    
+    <!-- Robot legs -->
+    <rect x="44.779" y="89.362" width="3.5" height="13.987"/>
+    <rect x="81.471" y="89.362" width="3.5" height="13.987"/>
+    
+    <!-- Central control panel -->
+    <rect x="59.106" y="82.417" width="9.788" height="15.25" rx="1.75"/>
+    
+    <!-- Control panel details -->
+    <rect x="60.86" y="86.167" width="6.28" height="2"/>
+    <rect x="60.86" y="90.167" width="6.28" height="2"/>
+  </g>
+</svg>
