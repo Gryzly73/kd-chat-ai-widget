@@ -7,7 +7,7 @@ services:
       - ".env.docker"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      # - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql  # Commented out - using Alembic migrations instead
     ports:
       - "5432:5432"
     networks:
@@ -17,6 +17,58 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # FastAPI backend
+  chat_backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chat_backend
+    env_file:
+      - ".env.docker"
+    ports:
+      - "8000:8000"
+    depends_on:
+      chat_postgres:
+        condition: service_healthy
+    networks:
+      - chat_network
+    volumes:
+      - ./backend:/app
+      # - ./backend/logs:/app/logs
+
+  # React frontend development
+  chat_frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: chat_frontend
+    env_file:
+      - ".env.docker"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - chat_nginx
+    networks:
+      - chat_network
+    command: npm start
+
+  # Nginx for production build of the widget
+  chat_nginx:
+    image: nginx:alpine
+    container_name: chat_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./frontend/dist:/usr/share/nginx/html
+    depends_on:
+      - chat_backend
+    networks:
+      - chat_network
 
 volumes:
   postgres_data:

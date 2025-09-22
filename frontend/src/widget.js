@@ -90,3 +90,33 @@ export function initChatWidget(containerId, sessionId = null, options = {}) {
     return null;
   }
 }
+
+// Export object for UMD build
+const ChatAIWidget = {
+  init: initChatWidget,
+  setCookie,
+  getCookie,
+  generateSessionId,
+  getBackendUrl,
+};
+
+// Auto-initialize widgets on page load
+if (typeof window !== "undefined") {
+  window.ChatAIWidget = ChatAIWidget;
+
+  // Auto-initialize widgets with data attributes
+  document.addEventListener("DOMContentLoaded", () => {
+    const widgets = document.querySelectorAll("[data-chat-widget]");
+    widgets.forEach((widget) => {
+      const backendUrl = widget.getAttribute("data-backend-url");
+      const sessionId = widget.getAttribute("data-session-id");
+      const containerId = widget.id || `chat-widget-${Date.now()}`;
+
+      if (!widget.id) widget.id = containerId;
+
+      initChatWidget(containerId, sessionId, { backendUrl });
+    });
+  });
+}
+
+export default ChatAIWidget;

@@ -107,7 +107,15 @@
     <div class="container">
       <div class="hero">
         <h1>🤖 Chat AI Widget</h1>
-        <p>Умный помощник для интернет-магазинов с поддержкой YandexGPT</p>
+        <p>Умный помощник для интернет-магазинов на базе YandexGPT</p>
+        <p style="font-size: 1rem; opacity: 0.8">
+          🌐 Backend: <strong>localhost:8080/api/v1</strong> | 📊 Health:
+          <a href="/health" style="color: #f0f8ff">localhost:8080/health</a> |
+          📚 API Docs:
+          <a href="http://localhost:8000/api/v1/docs" style="color: #f0f8ff"
+            >localhost:8000/docs</a
+          >
+        </p>
       </div>
 
       <div class="demo-section">
@@ -125,8 +133,8 @@
           </div>
           <div class="feature">
             <div class="feature-icon">⚡</div>
-            <h3>Стриминг</h3>
-            <p>Токены передаются в реальном времени для лучшего UX</p>
+            <h3>Real-time ответы</h3>
+            <p>Быстрые и умные ответы через WebSocket соединение</p>
           </div>
           <div class="feature">
             <div class="feature-icon">📱</div>
@@ -153,41 +161,76 @@
           <div class="example">
             <h3>1. Автоматическая инициализация</h3>
             <div class="code-block">
-              &lt;!-- Подключите скрипт --&gt; &lt;script
-              src="chat-widget.js"&gt;&lt;/script&gt; &lt;!-- Добавьте
-              контейнер --&gt; &lt;div data-chat-widget
-              data-backend-url="ws://localhost:8000"&gt; &lt;/div&gt;
+              &lt;!-- Подключите скрипт --&gt;<br />
+              &lt;script
+              src="http://localhost:8080/chat-widget.js"&gt;&lt;/script&gt;<br />
+              &lt;!-- Добавьте контейнер --&gt;<br />
+              &lt;div data-chat-widget
+              data-backend-url="ws://localhost:8080/api/v1"&gt;&lt;/div&gt;
             </div>
           </div>
 
           <div class="example">
             <h3>2. Ручная инициализация</h3>
             <div class="code-block">
-              &lt;div id="chat-container"&gt;&lt;/div&gt; &lt;script&gt; //
-              Инициализация виджета ChatAIWidget.init('chat-container', null, {
-              backendUrl: 'ws://localhost:8000' }); &lt;/script&gt;
+              &lt;div id="chat-container"&gt;&lt;/div&gt;<br />
+              &lt;script
+              src="http://localhost:8080/chat-widget.js"&gt;&lt;/script&gt;<br />
+              &lt;script&gt;<br />
+              &nbsp;&nbsp;ChatAIWidget.init('chat-container', null, {<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;backendUrl:
+              'ws://localhost:8080/api/v1'<br />
+              &nbsp;&nbsp;});<br />
+              &lt;/script&gt;
             </div>
           </div>
 
           <div class="example">
             <h3>3. PHP интеграция</h3>
             <div class="code-block">
-              &lt;?php $session_id = session_id(); ?&gt; &lt;div
-              id="chat-widget"&gt;&lt;/div&gt; &lt;script&gt;
-              ChatAIWidget.init('chat-widget', '&lt;?= $session_id ?&gt;');
+              &lt;?php $session_id = session_id(); ?&gt;<br />
+              &lt;div id="chat-widget"&gt;&lt;/div&gt;<br />
+              &lt;script
+              src="http://localhost:8080/chat-widget.js"&gt;&lt;/script&gt;<br />
+              &lt;script&gt;<br />
+              &nbsp;&nbsp;ChatAIWidget.init('chat-widget', '&lt;?= $session_id
+              ?&gt;', {<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;backendUrl:
+              'ws://localhost:8080/api/v1'<br />
+              &nbsp;&nbsp;});<br />
               &lt;/script&gt;
             </div>
           </div>
 
           <div class="example">
-            <h3>4. С пользовательскими настройками</h3>
+            <h3>4. Продакшн настройки</h3>
             <div class="code-block">
-              &lt;script&gt; ChatAIWidget.init('chat-widget', null, {
-              backendUrl: 'wss://your-domain.com:8000', theme: 'custom',
-              language: 'ru' }); &lt;/script&gt;
+              &lt;script&gt;<br />
+              &nbsp;&nbsp;ChatAIWidget.init('chat-widget', null, {<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;backendUrl:
+              'wss://your-domain.com/api/v1',<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;theme: 'custom',<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;language: 'ru',<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;autoRetry: true<br />
+              &nbsp;&nbsp;});<br />
+              &lt;/script&gt;
             </div>
           </div>
         </div>
+      </div>
+
+      <div class="demo-section">
+        <h2>⚙️ Быстрый запуск</h2>
+        <p>После запуска сервисы будут доступны:</p>
+        <ul>
+          <li>🌐 <strong>Виджет</strong>: http://localhost:8080/</li>
+          <li>
+            🔧 <strong>Backend</strong>: http://localhost:8000/api/v1/docs
+          </li>
+          <li>
+            📊 <strong>Health Check</strong>: http://localhost:8080/health
+          </li>
+        </ul>
       </div>
 
       <div class="demo-section">
@@ -198,9 +241,9 @@
         </p>
         <p><strong>Примеры вопросов:</strong></p>
         <ul>
+          <li>Помоги выбрать подходящий товар</li>
           <li>Расскажи о доставке товаров</li>
           <li>Какие способы оплаты доступны?</li>
-          <li>Помоги выбрать подходящий товар</li>
           <li>Как оформить возврат?</li>
         </ul>
       </div>
@@ -219,32 +262,58 @@
       // Initialize the widget
       console.log("Initializing chat widget...");
 
-      const widget = ChatAIWidget.init("chat-widget", null, {
-        backendUrl: "ws://localhost:8000",
-      });
+      // Wait for widget to load
+      function initWidget() {
+        if (typeof ChatAIWidget === "undefined") {
+          document.getElementById("connection-status").textContent =
+            "❌ Виджет не загружен";
+          document.getElementById("connection-status").className =
+            "status error";
+          return;
+        }
 
-      if (widget) {
-        console.log("Widget initialized successfully");
-        document.getElementById("connection-status").textContent =
-          "✅ Виджет готов к работе";
-        document.getElementById("connection-status").className =
-          "status connected";
-      } else {
-        console.error("Failed to initialize widget");
-        document.getElementById("connection-status").textContent =
-          "❌ Ошибка инициализации";
-        document.getElementById("connection-status").className =
-          "status error";
+        const widget = ChatAIWidget.init("chat-widget", null, {
+          backendUrl: "ws://localhost:8080/api/v1",
+          autoRetry: true,
+          onError: (error) => {
+            console.error("Widget error:", error);
+            document.getElementById("connection-status").textContent =
+              "❌ Ошибка соединения";
+            document.getElementById("connection-status").className =
+              "status error";
+          },
+        });
+
+        if (widget) {
+          console.log("Widget initialized successfully");
+          document.getElementById("connection-status").textContent =
+            "✅ Виджет готов к работе";
+          document.getElementById("connection-status").className =
+            "status connected";
+        } else {
+          console.error("Failed to initialize widget");
+          document.getElementById("connection-status").textContent =
+            "❌ Ошибка инициализации";
+          document.getElementById("connection-status").className =
+            "status error";
+        }
       }
 
-      // Hide status after 5 seconds
+      // Try to initialize immediately or wait for load
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initWidget);
+      } else {
+        initWidget();
+      }
+
+      // Hide status after 8 seconds
       setTimeout(() => {
         const status = document.getElementById("connection-status");
         if (status) {
           status.style.opacity = "0";
           setTimeout(() => (status.style.display = "none"), 300);
         }
-      }, 5000);
+      }, 8000);
     </script>
   </body>
 </html>

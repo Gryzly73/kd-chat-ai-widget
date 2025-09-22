@@ -1,23 +1,13 @@
 """
-REST API endpoints for chat functionality
+API endpoints for WebSocket functionality
 """
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, status
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, WebSocket
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.websocket import websocket_handler
-from app.core.config import settings
 from app.core.logging import get_logger
 from app.database.connection import get_db
-from app.schemas.chat import (
-    ChatHistoryRequest,
-    ChatHistoryResponse,
-    ChatSessionCreate,
-    ChatSessionResponse,
-)
-from app.services.ai_service import AIService
-from app.services.chat import chat_service
 
 logger = get_logger(__name__)
 

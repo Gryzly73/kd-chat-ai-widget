@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.chat import router as chat_router
-from app.api.v1.ws import router as ws_router
+from app.api.v1.chat import router as chat_router_v1
+from app.api.v1.health import router as health_router_v1
+from app.api.v1.ws import router as ws_router_v1
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
-from app.database.connection import close_db, get_db, init_db
+from app.database.connection import close_db, init_db
 
 # Configure logging
 configure_logging()
@@ -66,5 +67,6 @@ app.add_middleware(
 )
 
 # Include API routers
-app.include_router(chat_router, prefix=f"/api/{settings.api.version}")
-app.include_router(ws_router)
+app.include_router(chat_router_v1, prefix=f"/api/v1")
+app.include_router(ws_router_v1, prefix=f"/api/v1")
+app.include_router(health_router_v1, prefix=f"/api/v1")

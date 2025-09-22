@@ -2,11 +2,10 @@
 REST API endpoints for chat functionality
 """
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.websocket import websocket_handler
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.database.connection import get_db
@@ -126,59 +125,6 @@ async def get_chat_history(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get chat history: {str(e)}",
         )
-
-
-@router.get("/health")
-async def health_check():
-    """
-    Health check endpoint
-
-    Returns:
-        dict: Health status
-    """
-    return {"status": "healthy", "service": "chat-api"}
-
-
-@router.get("/health/yandex")
-async def yandex_health_check():
-    """Check YandexGPT API health"""
-    yandex_gpt_service = AIService()
-    try:
-        # Simple test request
-        test_messages = [{"role": "user", "text": "Привет"}]
-        response = await yandex_gpt_service.generate_response(test_messages)
-        return {
-            "status": "healthy",
-            "service": "yandex_gpt",
-            "response_length": len(response),
-        }
-    except Exception as e:
-        logger.error("YandexGPT health check failed", error=str(e))
-        return {
-            "status": "unhealthy",
-            "service": "yandex_gpt",
-            "error": str(e),
-        }
-
-
-# WebSocket endpoint
-@router.websocket("/ws/{session_id}")
-async def websocket_chat(
-    websocket: WebSocket, session_id: str, db: AsyncSession = Depends(get_db)
-):
-    """WebSocket endpoint for chat functionality"""
-    await websocket_handler(websocket, session_id, db)
-
-
-# Health check endpoint
-@router.get("/health")
-async def health_check():
-    """Global health check endpoint"""
-    return {
-        "status": "healthy",
-        "service": settings.global_.project_name,
-        "version": settings.api.version,
-    }
 
 
 # Root endpoint with basic info
