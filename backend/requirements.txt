@@ -16,6 +16,11 @@ structlog==25.4.0
 uvloop==0.21.0
 pytest==8.4.2
 pytest-asyncio==1.2.0
+pytest-cov==6.0.0
+pytest-xdist==3.6.0
+faker==34.0.0
 
 yandexcloud==0.360.0
 openai==1.108.1
+
+aiomysql==0.2.0

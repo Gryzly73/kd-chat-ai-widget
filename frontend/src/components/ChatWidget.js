@@ -37,7 +37,25 @@ const ChatWidget = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [sessionId] = useState(providedSessionId);
-  const [messages, setMessages] = useState([]);
+  const STORAGE_KEY = `chat_widget_messages_${providedSessionId || "default"}`;
+
+  const [messages, setMessages] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed))
+        return parsed.map((m) => ({
+          ...m,
+          // ensure timestamps are Date objects or ISO strings as earlier code expects
+          timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
+        }));
+      return [];
+    } catch (err) {
+      console.warn("Failed to parse messages from storage", err);
+      return [];
+    }
+  });
   const [isTyping, setIsTyping] = useState(false);
 
   const messagesEndRef = useRef(null);
@@ -166,6 +184,11 @@ const ChatWidget = ({
                       {
                         ...lastMessage,
                         content: lastMessage.content + data.content,
+                        // keep/merge product cards and navigation info if they appear mid-stream
+                        product_cards:
+                          data.product_cards || lastMessage.product_cards,
+                        navigation_info:
+                          data.navigation_info || lastMessage.navigation_info,
                       },
                     ];
                   } else {
@@ -178,6 +201,8 @@ const ChatWidget = ({
                         timestamp: new Date(),
                         isStreaming: true,
                         interrupted: false,
+                        product_cards: data.product_cards || null,
+                        navigation_info: data.navigation_info || null,
                       },
                     ];
                   }
@@ -191,7 +216,16 @@ const ChatWidget = ({
                 if (lastMessage?.isStreaming) {
                   return [
                     ...prev.slice(0, -1),
-                    { ...lastMessage, isStreaming: false, interrupted: false },
+                    {
+                      ...lastMessage,
+                      isStreaming: false,
+                      interrupted: false,
+                      // attach any final product cards/navigation info
+                      product_cards:
+                        data.product_cards || lastMessage.product_cards,
+                      navigation_info:
+                        data.navigation_info || lastMessage.navigation_info,
+                    },
                   ];
                 }
                 return prev;
@@ -208,6 +242,8 @@ const ChatWidget = ({
                   timestamp: new Date(),
                   isStreaming: false,
                   interrupted: false,
+                  product_cards: data.product_cards || null,
+                  navigation_info: data.navigation_info || null,
                 },
               ]);
               setIsTyping(false);
@@ -356,10 +392,35 @@ const ChatWidget = ({
     setIsOpen(false);
   }, []);
 
+  const handleClearHistory = useCallback(() => {
+    try {
+      setMessages([]);
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (err) {
+      console.warn("Failed to clear messages from storage", err);
+    }
+  }, [STORAGE_KEY]);
+
   // Auto-scroll to latest message
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Persist messages to localStorage when they change
+  useEffect(() => {
+    try {
+      // Serialize dates to ISO strings
+      const serializable = messages.map((m) => ({
+        ...m,
+        timestamp: m.timestamp
+          ? new Date(m.timestamp).toISOString()
+          : new Date().toISOString(),
+      }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+    } catch (err) {
+      console.warn("Failed to persist messages to storage", err);
+    }
+  }, [messages, STORAGE_KEY]);
 
   // Send activity when chat opens
   useEffect(() => {
@@ -390,6 +451,7 @@ const ChatWidget = ({
             connectionStatus={connectionStatus}
             onSendMessage={handleSendMessage}
             onClose={handleCloseChat}
+            onClearHistory={handleClearHistory}
             messagesEndRef={messagesEndRef}
           />
         </>

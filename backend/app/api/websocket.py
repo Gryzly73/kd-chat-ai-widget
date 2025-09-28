@@ -4,297 +4,93 @@ WebSocket handler for real-time chat functionality
 
 import asyncio
 import json
-from typing import Dict, List, Optional, Set
+from typing import Callable, List, Optional
 
+from fastapi import Depends, WebSocket, WebSocketDisconnect
+from fastapi.websockets import WebSocketState
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.utils import (
+    format_ai_message,
+    send_session_error,
+    send_session_message,
+)
+from app.api.ws_connection_manager import manager
 from app.core.logging import get_logger
 from app.database.connection import get_db
+from app.database.mysql_connection import mysql_db_provider
 from app.schemas.chat import (
     ChatMessageCreate,
     ChatSessionCreate,
     WebSocketMessage,
 )
-from app.services.ai_service import ai_service
+from app.schemas.prompt import PromptFile
+from app.services.ai_worker import generate_and_persist_ai
 from app.services.chat import chat_service
-from fastapi import Depends, WebSocket, WebSocketDisconnect
-from fastapi.websockets import WebSocketState
-from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 
 
-class ConnectionManager:
-    """Manages WebSocket connections with reconnect support"""
-
-    def __init__(self):
-        self.active_connections: Dict[str, WebSocket] = {}
-        self.session_connections: Dict[str, Set[str]] = {}
-        # pending outgoing messages for sessions with no active websocket
-        self.pending_messages: Dict[str, List[str]] = {}
-        # add tracking of active AI tasks
-        self.active_ai_tasks: Dict[str, asyncio.Task] = {}
-        # Maximum number of pending messages per session
-        self.max_pending_messages = 100
-
-    async def cancel_ai_task_for_session(self, session_id: str):
-        """Cancel any active AI task for a session"""
-        task = self.active_ai_tasks.pop(session_id, None)
-        if task and not task.done():
-            task.cancel()
-            logger.info("Cancelled AI task for session", session_id=session_id)
-
-    def _limit_pending_messages(self, session_id: str):
-        """Limit pending messages to prevent memory overflow"""
-        if session_id in self.pending_messages:
-            pending = self.pending_messages[session_id]
-            if len(pending) > self.max_pending_messages:
-                # Keep only the latest messages
-                self.pending_messages[session_id] = pending[
-                    -self.max_pending_messages :
-                ]
-                logger.warning(
-                    "Truncated pending messages for session",
-                    session_id=session_id,
-                    old_count=len(pending),
-                    new_count=len(self.pending_messages[session_id]),
-                )
-
-    async def connect(
-        self, websocket: WebSocket, connection_id: str, session_id: str
-    ):
-        """Accept and store WebSocket connection, remove stale connections"""
-        await websocket.accept()
-
-        # Remove stale connections for the same client
-        stale_connections = [
-            cid
-            for cid, ws in self.active_connections.items()
-            if ws.client == websocket.client
-        ]
-        for cid in stale_connections:
-            self.disconnect(cid, session_id)
-
-        self.active_connections[connection_id] = websocket
-        self.session_connections.setdefault(session_id, set()).add(
-            connection_id
-        )
-        logger.info(
-            "WebSocket connected",
-            connection_id=connection_id,
-            session_id=session_id,
-        )
-
-    async def reconnect(
-        self, websocket: WebSocket, connection_id: str, session_id: str
-    ):
-        """Re-register connection and cancel old AI tasks"""
-        # Cancel any active AI tasks for this session
-        await self.cancel_ai_task_for_session(session_id)
-
-        # Remove stale connections for the same client
-        stale_connections = [
-            cid
-            for cid, ws in self.active_connections.items()
-            if ws.client == websocket.client
-        ]
-        for cid in stale_connections:
-            self.disconnect(cid, session_id)
-
-        self.active_connections[connection_id] = websocket
-        self.session_connections.setdefault(session_id, set()).add(
-            connection_id
-        )
-        logger.info(
-            "WebSocket reconnected",
-            connection_id=connection_id,
-            session_id=session_id,
-        )
-
-        # Flush any pending messages for this session to the newly registered connection
-        pending = self.pending_messages.pop(session_id, None)
-        if pending:
-            logger.info(
-                "Flushing pending messages for session",
-                session_id=session_id,
-                pending_count=len(pending),
-            )
-            for msg in pending:
-                try:
-                    # send to the newly reconnected connection
-                    await self.send_personal_message(msg, connection_id)
-                except Exception as e:
-                    logger.error(
-                        "Failed to flush pending message",
-                        session_id=session_id,
-                        error=str(e),
-                    )
-                    # If flushing fails, push remaining messages back to pending queue
-                    remaining = pending[pending.index(msg) :]
-                    self.pending_messages.setdefault(session_id, []).extend(
-                        remaining
-                    )
-                    break
-
-    def disconnect(self, connection_id: str, session_id: str):
-        """Remove WebSocket connection"""
-        self.active_connections.pop(connection_id, None)
-        if session_id in self.session_connections:
-            self.session_connections[session_id].discard(connection_id)
-            if not self.session_connections[session_id]:
-                del self.session_connections[session_id]
-        logger.info(
-            "WebSocket disconnected",
-            connection_id=connection_id,
-            session_id=session_id,
-        )
-
-    def get_active_connection_for_session(
-        self, session_id: str
-    ) -> Optional[str]:
-        """Return any active connection_id for a session"""
-        connections = self.session_connections.get(session_id)
-        if connections:
-            return next(iter(connections))
-        return None
-
-    async def send_personal_message(self, message: str, connection_id: str):
-        """Send message to specific connection, remove if stale"""
-        websocket = self.active_connections.get(connection_id)
-        if not websocket:
-            # cannot determine session here reliably; caller should use send_to_session when possible
-            logger.debug(
-                "Attempted to send to missing connection_id, dropping or requeueing not possible",
-                connection_id=connection_id,
-            )
-            return
-
-        try:
-            if websocket.client_state == WebSocketState.CONNECTED:
-                await websocket.send_text(message)
-            else:
-                # not really connected → move to queue
-                session_id = self._find_session_for_connection(connection_id)
-                if session_id:
-                    self.disconnect(connection_id, session_id)
-                    self.pending_messages.setdefault(session_id, []).append(
-                        message
-                    )
-                    self._limit_pending_messages(session_id)
-                    logger.info(
-                        "Connection not active, queued message",
-                        session_id=session_id,
-                        connection_id=connection_id,
-                    )
-        except Exception as e:
-            session_id = self._find_session_for_connection(connection_id)
-            if session_id:
-                self.disconnect(connection_id, session_id)
-                self.pending_messages.setdefault(session_id, []).append(
-                    message
-                )
-                self._limit_pending_messages(session_id)
-            logger.error(
-                "Failed to send message, queued for later",
-                connection_id=connection_id,
-                error=str(e),
-            )
-
-    async def send_to_session(self, message: str, session_id: str):
-        """Send message to all active connections in session or queue if no active connections"""
-        connections = list(self.session_connections.get(session_id, []))
-        if not connections:
-            # No active connections: queue message for later delivery
-            self.pending_messages.setdefault(session_id, []).append(message)
-            self._limit_pending_messages(session_id)
-            logger.info(
-                "No active connections for session — queued message",
-                session_id=session_id,
-                queued_count=len(self.pending_messages[session_id]),
-            )
-            return
-
-        for connection_id in connections:
-            await self.send_personal_message(message, connection_id)
-
-    def _find_session_for_connection(
-        self, connection_id: str
-    ) -> Optional[str]:
-        for session_id, connections in self.session_connections.items():
-            if connection_id in connections:
-                return session_id
-        return None
-
-
-# Global connection manager
-manager = ConnectionManager()
-
-
 async def websocket_handler(
     websocket: WebSocket, session_id: str, db: AsyncSession
-):
-    """Handle chat websocket with reconnect support"""
+) -> None:
+    """Handle chat websocket with reconnect support."""
     connection_id = f"{session_id}_{id(websocket)}"
     await manager.connect(websocket, connection_id, session_id)
 
-    async def send_error(error_text: str):
-        # Use send_to_session so message is queued if client disconnected
-        error_msg = WebSocketMessage(
-            type="error", error=error_text, session_id=session_id
-        )
-        await manager.send_to_session(error_msg.model_dump_json(), session_id)
-
-    async def generate_and_send_ai(
-        messages_for_ai: list, session_id: str, connection_id: str
-    ):
-        """Generate AI response safely and deliver to session"""
+    async def _run_ai_task(messages_for_ai: List[dict]) -> None:
+        """Run AI orchestration and send result to session safely."""
         try:
-            # Check if connection is still active before starting AI generation
-            if not manager.get_active_connection_for_session(session_id):
-                logger.info(
-                    "No active connection for session, skipping AI generation",
+            # Load prompts via existing provider
+            from app.services.prompts.prompts import get_prompts
+
+            prompts: PromptFile = await get_prompts()
+            prompt = prompts.base_prompt
+
+            payload = await generate_and_persist_ai(
+                db, session_id, messages_for_ai, prompt, mysql_db_provider()
+            )
+
+            # Expect generate_and_persist_ai to return an AIResponse instance
+            from app.schemas.ai_response import AIResponse
+
+            if isinstance(payload, AIResponse):
+                ai_resp = payload
+            else:
+                logger.warning(
+                    "AI payload is not AIResponse, skipping send",
                     session_id=session_id,
                 )
                 return
 
-            full_response = await ai_service.generate_response(messages_for_ai)
+            # Always attempt to send (send_session_message will queue if no active connections)
+            ai_text = ai_resp.text
+            product_cards = ai_resp.product_cards
+            navigation = ai_resp.navigation
 
-            if not full_response:
-                await send_error("AI response generation failed")
-                return
+            # Convert product_cards to serializable dicts if present
+            product_cards_out = None
+            if product_cards:
+                product_cards_out = [
+                    pc.model_dump() if hasattr(pc, "model_dump") else pc
+                    for pc in product_cards
+                ]
 
-            # Check connection again before sending response
-            if not manager.get_active_connection_for_session(session_id):
-                logger.info(
-                    "Connection lost during AI generation, skipping response",
-                    session_id=session_id,
-                )
-                return
-
-            ai_message = ChatMessageCreate(
-                message_type="assistant",
-                content=full_response,
-                metadata={"generated_by": "yandexgpt"},
+            msg = format_ai_message(
+                ai_text, session_id, product_cards_out, navigation
             )
-            await chat_service.add_message(db, session_id, ai_message)
-
-            complete_msg = WebSocketMessage(
-                type="ai_response",
-                content=full_response,
-                session_id=session_id,
-                metadata={"streaming": False, "complete": True},
-            )
-
-            await manager.send_to_session(
-                complete_msg.model_dump_json(), session_id
-            )
+            await send_session_message(session_id, msg)
 
         except asyncio.CancelledError:
             logger.info("AI generation cancelled", session_id=session_id)
         except asyncio.TimeoutError:
-            await send_error("AI response timed out")
+            await send_session_error(session_id, "AI response timed out")
         except Exception as e:
-            await send_error(f"AI generation error: {str(e)}")
+            await send_session_error(
+                session_id, f"AI generation error: {str(e)}"
+            )
         finally:
-            # Remove task from active tasks
+            # Use manager method to cancel/populate task
             manager.active_ai_tasks.pop(session_id, None)
 
     try:
@@ -373,12 +169,16 @@ async def websocket_handler(
                         data=data,
                         error=str(e),
                     )
-                    await send_error("Invalid message format")
+                    await send_session_error(
+                        session_id, "Invalid message format"
+                    )
                     continue
 
                 if ws_message.type == "user_message" and ws_message.content:
-                    # Cancel any existing AI task for this session
-                    await manager.cancel_ai_task_for_session(session_id)
+
+                    # ### DO NOT CANCEL ANY EXISTING AI TASK FOR THIS SESSION
+                    # ### Cancel any existing AI task for this session
+                    # await manager.cancel_ai_task_for_session(session_id)
 
                     user_message = ChatMessageCreate(
                         message_type="user",
@@ -395,16 +195,12 @@ async def websocket_handler(
 
                     # Create and track AI task
                     ai_task = asyncio.create_task(
-                        generate_and_send_ai(
-                            messages_for_ai, session_id, connection_id
-                        )
+                        _run_ai_task(messages_for_ai)
                     )
                     manager.active_ai_tasks[session_id] = ai_task
 
                 elif ws_message.type == "reconnect":
-                    # Cancel any existing AI tasks
-                    await manager.cancel_ai_task_for_session(session_id)
-
+                    # Keep existing AI tasks running across reconnects
                     old_connection_id = connection_id
                     connection_id = f"{session_id}_{id(websocket)}"
                     await manager.reconnect(
@@ -468,7 +264,9 @@ async def websocket_handler(
                     "Error processing message", session_id=session_id
                 )
                 try:
-                    await send_error(f"Message processing error: {str(e)}")
+                    await send_session_error(
+                        session_id, f"Message processing error: {str(e)}"
+                    )
                 except Exception:
                     logger.error(
                         "Failed to send error message, breaking connection",
@@ -477,8 +275,6 @@ async def websocket_handler(
                     break
 
     finally:
-        # Cancel any active AI tasks for this session
-        await manager.cancel_ai_task_for_session(session_id)
         manager.disconnect(connection_id, session_id)
         logger.info("WebSocket disconnected", session_id=session_id)
 

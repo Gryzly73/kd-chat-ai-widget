@@ -2,11 +2,13 @@
 Logging configuration module
 """
 
+import json
 import logging
 import sys
 from pathlib import Path
 
 import structlog
+
 from app.core.config import settings
 
 
@@ -27,6 +29,12 @@ def configure_logging():
         ],
     )
 
+    def _json_renderer_non_ascii(logger, name, event_dict):
+        """Render log event dict as compact JSON with non-ASCII characters preserved."""
+        return json.dumps(
+            event_dict, ensure_ascii=False, separators=(",", ":")
+        )
+
     # Configure structlog
     structlog.configure(
         processors=[
@@ -38,7 +46,7 @@ def configure_logging():
             structlog.processors.StackInfoRenderer(),
             structlog.processors.format_exc_info,
             structlog.processors.UnicodeDecoder(),
-            structlog.processors.JSONRenderer(),
+            _json_renderer_non_ascii,
         ],
         context_class=dict,
         logger_factory=structlog.stdlib.LoggerFactory(),
@@ -46,6 +54,6 @@ def configure_logging():
     )
 
 
-def get_logger(name: str = None):
+def get_logger(name: str = None) -> structlog.stdlib.BoundLogger:
     """Get a structured logger instance"""
     return structlog.get_logger(name)

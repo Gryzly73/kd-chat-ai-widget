@@ -94,6 +94,20 @@ const CloseButton = styled.button`
   }
 `;
 
+const ClearButton = styled.button`
+  ${circularButton}
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.overlay};
+  color: ${(props) => props.theme.colors.textLight};
+  width: ${(props) => props.theme.components.button.sizes.sm.width};
+  height: ${(props) => props.theme.components.button.sizes.sm.height};
+  transition: ${(props) => props.theme.transitions.button};
+
+  &:hover {
+    background: ${(props) => props.theme.colors.overlayHover};
+  }
+`;
+
 const Content = styled.div`
   flex: 1;
   display: flex;
@@ -106,17 +120,13 @@ const ChatWindow = React.memo(
     messages,
     onSendMessage,
     onClose,
+    onClearHistory,
     isTyping,
     connectionStatus,
     messagesEndRef,
     isOpen,
   }) => {
-    // Auto-scroll only once when chat opens; MessageList handles smart scrolling for new messages
-    useEffect(() => {
-      if (isOpen && messagesEndRef && messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "auto" });
-      }
-    }, [isOpen, messagesEndRef]);
+    // Note: MessageList now handles auto-scroll on open to ensure container-level control
 
     // Memoize status text computation to prevent recalculation
     const statusText = useMemo(() => {
@@ -152,12 +162,27 @@ const ChatWindow = React.memo(
           <Title>
             <TitleText>
               <StatusDot color={statusColor} />
-              Чат с ИИ помощником
+              Чат с ИИ-помощником
             </TitleText>
           </Title>
-          <CloseButton onClick={onClose} aria-label="Закрыть чат">
-            ✕
-          </CloseButton>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            {messages && messages.length > 0 && (
+              <ClearButton
+                onClick={() => onClearHistory && onClearHistory()}
+                aria-label="Очистить историю"
+                title="Очистить историю"
+              >
+                🗑
+              </ClearButton>
+            )}
+            <CloseButton
+              onClick={onClose}
+              aria-label="Закрыть чат"
+              title="Закрыть чат"
+            >
+              ✕
+            </CloseButton>
+          </div>
         </Header>
 
         <Content>
@@ -166,6 +191,7 @@ const ChatWindow = React.memo(
             isTyping={isTyping}
             messagesEndRef={messagesEndRef}
             onSendMessage={onSendMessage}
+            isOpen={isOpen}
           />
           <MessageInput
             onSendMessage={onSendMessage}

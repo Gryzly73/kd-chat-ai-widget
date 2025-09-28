@@ -1,4 +1,5 @@
 import React from "react";
+import { getConfig } from "../config/config";
 
 // Error types and centralized error handling system
 export const ERROR_TYPES = {
@@ -116,7 +117,7 @@ export const logError = (error, context = {}, level = "error") => {
   console[level]("Chat Widget Error:", errorInfo);
 
   // In production, send to error tracking service
-  if (process.env.NODE_ENV === "production" && context.onErrorReport) {
+  if (getConfig("logging.enableErrorReporting") && context.onErrorReport) {
     context.onErrorReport(errorInfo);
   }
 

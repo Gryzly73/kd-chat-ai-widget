@@ -1,5 +1,6 @@
 import React from "react";
 import styled from "styled-components";
+import messageIcon from "../assets/icons/message-icon.svg";
 
 const MessageContainer = styled.div`
   width: 100%;
@@ -24,7 +25,7 @@ const MessageIcon = ({ className, fillColor, strokeColor }) => (
     $fillColor={fillColor}
     $strokeColor={strokeColor}
   >
-    <img src="/media/icons/message-icon.svg" alt="Message Icon" />
+    <img src={messageIcon} alt="Message Icon" />
   </MessageContainer>
 );
 

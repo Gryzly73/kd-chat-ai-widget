@@ -4,6 +4,7 @@ import { ThemeProvider } from "styled-components";
 import { theme } from "./styles/theme";
 import ChatWidget from "./components/ChatWidget";
 import { generateSessionId, getCookie, getBackendUrl } from "./widget";
+import config from "./config/config";
 import "./index.css";
 
 // Always get session ID from cookie or generate new one
@@ -11,7 +12,7 @@ const sessionId = getCookie("chat_ai_session_id") || generateSessionId();
 const backendUrl = getBackendUrl();
 
 // For development mode
-if (process.env.NODE_ENV === "development") {
+if (config.isDevelopment) {
   const root = ReactDOM.createRoot(document.getElementById("root"));
   root.render(
     <ThemeProvider theme={theme}>

@@ -75,6 +75,7 @@ const MessageWrapper = styled.div`
 const MessageBubble = styled.div`
   ${messageBubbleBase}
   transition: ${(props) => props.theme.transitions.fast};
+  width: 100%;
 
   ${(props) =>
     props.$isUser
@@ -134,6 +135,11 @@ const MessageBubble = styled.div`
   }
 `;
 
+const MessageContentWrapper = styled.div`
+  flex-shrink: 1;
+  min-width: 0;
+`;
+
 const MessageTime = styled.div`
   font-size: ${(props) => props.theme.fontSizes.xs};
   opacity: 0.6;
@@ -173,6 +179,140 @@ const WelcomeMessage = styled.div`
   margin-bottom: ${(props) => props.theme.spacing.lg};
   color: ${(props) => props.theme.colors.markdownText};
   font-size: ${(props) => props.theme.fontSizes.md};
+`;
+
+// Styles for product cards and navigation
+const ProductCardsRow = styled.div`
+  display: flex;
+  gap: ${(props) => props.theme.spacing.sm};
+  overflow-x: auto;
+  padding: ${(props) => props.theme.spacing.sm} 0;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  /* Ensure horizontal scroll only within this row and not affecting parent */
+  scroll-snap-type: x proximity;
+  padding-bottom: 4px; /* small spacing so scrollbar doesn't overlap content */
+  /* Prevent parent vertical scroll from hijacking horizontal swipe on touch */
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+`;
+
+const ProductCard = styled.div`
+  min-width: 140px;
+  max-width: 170px;
+  background: ${(props) => props.theme.colors.background};
+  border: 1px solid ${(props) => props.theme.colors.border};
+  border-radius: ${(props) => props.theme.borderRadius.md};
+  overflow: hidden;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  scroll-snap-align: start;
+`;
+
+const ProductImageWrapper = styled.div`
+  width: 100%;
+  height: 90px; /* reduced height to make card smaller */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${(props) => props.theme.colors.backgroundLight};
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+`;
+
+const PlaceholderImage = styled.div`
+  width: 48px;
+  height: 48px;
+  background: ${(props) => props.theme.colors.border};
+  border-radius: ${(props) => props.theme.borderRadius.sm};
+`;
+
+const ProductInfo = styled.div`
+  padding: ${(props) => props.theme.spacing.sm};
+  display: flex;
+  flex-direction: column;
+  gap: ${(props) => props.theme.spacing.xs};
+`;
+
+const ProductTitle = styled.div`
+  font-size: ${(props) => props.theme.fontSizes.xs};
+  color: ${(props) => props.theme.colors.text};
+  font-weight: ${(props) => props.theme.fontWeights.semibold};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+const ProductPrice = styled.div`
+  font-size: ${(props) => props.theme.fontSizes.xs};
+  color: ${(props) => props.theme.colors.textSecondary};
+`;
+
+const ProductActions = styled.div`
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+`;
+
+const ViewButton = styled.button`
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.primary};
+  color: #fff;
+  border: none;
+  border-radius: ${(props) => props.theme.borderRadius.sm};
+  padding: ${(props) => props.theme.spacing.xs}
+    ${(props) => props.theme.spacing.sm};
+  cursor: pointer;
+  font-size: ${(props) => props.theme.fontSizes.xs};
+`;
+
+const NavigationLinks = styled.div`
+  display: flex;
+  gap: ${(props) => props.theme.spacing.xs};
+  margin-top: ${(props) => props.theme.spacing.sm};
+  flex-wrap: wrap;
+`;
+
+const NavLinkButton = styled.button`
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.backgroundLight};
+  border: 1px solid ${(props) => props.theme.colors.border};
+  color: ${(props) => props.theme.colors.primary};
+  padding: ${(props) => props.theme.spacing.xs}
+    ${(props) => props.theme.spacing.sm};
+  border-radius: ${(props) => props.theme.borderRadius.lg};
+  cursor: pointer;
+  font-size: ${(props) => props.theme.fontSizes.xs};
+`;
+
+const NavItem = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: ${(props) => props.theme.spacing.xs};
+  margin-top: ${(props) => props.theme.spacing.sm};
+`;
+
+const NavName = styled.div`
+  font-size: ${(props) => props.theme.fontSizes.sm};
+  color: ${(props) => props.theme.colors.text};
+  font-weight: ${(props) => props.theme.fontWeights.semibold};
+`;
+
+const NavActionButton = styled.button`
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.primary};
+  color: #fff;
+  border: none;
+  border-radius: ${(props) => props.theme.borderRadius.sm};
+  padding: ${(props) => props.theme.spacing.xs}
+    ${(props) => props.theme.spacing.sm};
+  cursor: pointer;
+  font-size: ${(props) => props.theme.fontSizes.xs};
 `;
 
 const QuickReplies = styled.div`
@@ -238,7 +378,20 @@ const shouldGroupWithPrevious = (prev, curr) => {
 
 // Memoized MessageItem to reduce re-renders
 const MessageItem = React.memo(
-  function MessageItem({ message, showAvatar, showTime }) {
+  function MessageItem({ message, showAvatar, showTime, onSendMessage }) {
+    // normalize navigation items to support both legacy map and new {name,url} object
+    const navigationItems = React.useMemo(() => {
+      const nav = message.navigation_info;
+      if (!nav) return null;
+      if (Array.isArray(nav)) return nav;
+      if (typeof nav === "object") {
+        // new format: { name, url }
+        if (nav.name || nav.url) return [nav];
+        // legacy format: { key: value }
+        return Object.entries(nav).map(([k, v]) => ({ key: k, value: v }));
+      }
+      return null;
+    }, [message.navigation_info]);
     return (
       <MessageWrapper $isUser={message.type === "user"}>
         {message.type !== "user" && showAvatar && (
@@ -247,7 +400,7 @@ const MessageItem = React.memo(
           </Avatar>
         )}
 
-        <div>
+        <MessageContentWrapper>
           <MessageBubble
             $isUser={message.type === "user"}
             $isError={message.type === "error"}
@@ -260,12 +413,94 @@ const MessageItem = React.memo(
               {message.content}
             </ReactMarkdown>
           </MessageBubble>
+
+          {/* Render product cards if present */}
+          {message.product_cards && Array.isArray(message.product_cards) && (
+            <ProductCardsRow role="list">
+              {message.product_cards.map((card) => (
+                <ProductCard key={card.id} role="listitem">
+                  <ProductImageWrapper>
+                    {card.image_url ? (
+                      // eslint-disable-next-line jsx-a11y/alt-text
+                      <img
+                        src={card.image_url}
+                        loading="lazy"
+                        alt={card.name || ""}
+                      />
+                    ) : (
+                      <PlaceholderImage />
+                    )}
+                  </ProductImageWrapper>
+                  <ProductInfo>
+                    <ProductTitle>{card.name}</ProductTitle>
+                    {typeof card.price !== "undefined" && (
+                      <ProductPrice>
+                        {card.price} {card.currency || "RUB"}
+                      </ProductPrice>
+                    )}
+                    <ProductActions>
+                      <ViewButton
+                        onClick={() => {
+                          if (card.product_url)
+                            window.open(card.product_url, "_blank");
+                        }}
+                        disabled={!card.product_url}
+                      >
+                        Посмотреть
+                      </ViewButton>
+                    </ProductActions>
+                  </ProductInfo>
+                </ProductCard>
+              ))}
+            </ProductCardsRow>
+          )}
+
+          {/* Render navigation info if present */}
+          {navigationItems && (
+            <NavigationLinks>
+              {navigationItems.map((item, idx) => {
+                // item may be { name, url } or { key, value }
+                if (item.url || item.name) {
+                  const name = item.name || item.url;
+                  const url = item.url;
+                  return (
+                    <NavItem key={item.url || item.name || idx}>
+                      <NavName>{name}</NavName>
+                      <NavActionButton
+                        onClick={() => {
+                          if (url) window.open(url, "_blank");
+                          else if (onSendMessage)
+                            onSendMessage(`/go ${item.name || name}`);
+                        }}
+                        disabled={!url && !onSendMessage}
+                      >
+                        Перейти
+                      </NavActionButton>
+                    </NavItem>
+                  );
+                }
+                // legacy key:value pair
+                return (
+                  <NavLinkButton
+                    key={item.key || idx}
+                    onClick={() => {
+                      if (onSendMessage)
+                        onSendMessage(`/go ${item.key}:${item.value}`);
+                    }}
+                  >
+                    {item.value}
+                  </NavLinkButton>
+                );
+              })}
+            </NavigationLinks>
+          )}
+
           {showTime && (
             <MessageTime $isUser={message.type === "user"}>
               {formatTime(message.timestamp)}
             </MessageTime>
           )}
-        </div>
+        </MessageContentWrapper>
 
         {message.type === "user" && showAvatar && (
           <Avatar $isUser={true} aria-hidden="true">
@@ -304,9 +539,51 @@ const MessageList = ({
   isTyping,
   messagesEndRef,
   onSendMessage,
+  messagesContainerRef,
+  isOpen,
 }) => {
-  const containerRef = React.useRef(null);
+  const containerRef = messagesContainerRef || React.useRef(null);
   const prevCount = React.useRef(messages.length);
+
+  // Pagination for lazy-loading older messages on scroll up
+  const PAGE_SIZE = 10;
+  const [visibleStart, setVisibleStart] = React.useState(() =>
+    Math.max(0, (messages && messages.length) - PAGE_SIZE)
+  );
+
+  // When chat is opened, ensure we show the latest messages and scroll to bottom.
+  // Use a ref to avoid racing with the DOM updates caused by changing visibleStart
+  const scrollOnOpenRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const el = containerRef.current;
+    if (!el) return;
+    // ensure last page is visible and mark that we should scroll after DOM updates
+    const targetStart = Math.max(0, (messages && messages.length) - PAGE_SIZE);
+    setVisibleStart(targetStart);
+    scrollOnOpenRef.current = true;
+    // If visibleStart already equals target, perform scroll immediately
+    if (targetStart === visibleStart) {
+      requestAnimationFrame(() => {
+        el.scrollTop = el.scrollHeight;
+        scrollOnOpenRef.current = false;
+      });
+    }
+  }, [isOpen, messages.length]);
+
+  // After visibleStart (and DOM) updates, perform the actual scroll if requested
+  React.useEffect(() => {
+    if (!scrollOnOpenRef.current) return;
+    const el = containerRef.current;
+    if (!el) return;
+    // wait for browser to paint updated DOM, then jump to bottom
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+      // also perform several attempts in case further lazy loading changes height
+      tryScrollToBottom();
+      scrollOnOpenRef.current = false;
+    });
+  }, [visibleStart]);
 
   // Check if user is near bottom of container
   const isAtBottom = () => {
@@ -315,13 +592,56 @@ const MessageList = ({
     return el.scrollHeight - el.scrollTop - el.clientHeight < 80; // threshold
   };
 
+  // Try to robustly scroll to bottom several times to avoid races with lazy loading
+  const tryScrollToBottom = (maxAttempts = 5) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const delays = [0, 50, 100, 200, 400];
+    const attempts = Math.min(maxAttempts, delays.length);
+    for (let i = 0; i < attempts; i++) {
+      setTimeout(() => {
+        const e = containerRef.current;
+        if (!e) return;
+        e.scrollTop = e.scrollHeight;
+        // debug log to observe timing/values during open
+        // English one-line comment as required by project rules
+        console.debug(
+          `[MessageList] tryScrollToBottom attempt ${
+            i + 1
+          } / ${attempts}: scrollTop=${e.scrollTop}, scrollHeight=${
+            e.scrollHeight
+          }`
+        );
+      }, delays[i]);
+    }
+  };
+
+  // Handle scroll: if user scrolls near top and there are older messages, load more
+  const handleScroll = React.useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (el.scrollTop < 80 && visibleStart > 0) {
+      const prevScrollHeight = el.scrollHeight;
+      setVisibleStart((prev) => Math.max(0, prev - PAGE_SIZE));
+      // adjust scroll position after DOM updates to keep view stable
+      requestAnimationFrame(() => {
+        const newScrollHeight = el.scrollHeight;
+        el.scrollTop = newScrollHeight - prevScrollHeight + el.scrollTop;
+      });
+    }
+  }, [visibleStart]);
+
   // Auto-scroll only when new messages arrive and user was at bottom
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     if (messages.length > prevCount.current && isAtBottom()) {
+      // new incoming message: show last PAGE_SIZE messages unless user had already paged
+      setVisibleStart(Math.max(0, messages.length - PAGE_SIZE));
       el.scrollTop = el.scrollHeight;
     }
+    // If messages were removed (e.g. cleared), reset visibleStart
+    if (messages.length === 0) setVisibleStart(0);
     prevCount.current = messages.length;
   }, [messages]);
 
@@ -361,7 +681,12 @@ const MessageList = ({
     };
 
     return (
-      <MessagesContainer ref={containerRef} role="log" aria-live="polite">
+      <MessagesContainer
+        ref={containerRef}
+        role="log"
+        aria-live="polite"
+        onScroll={handleScroll}
+      >
         <BackgroundWrapper>
           <ChatBackgroundIcon />
         </BackgroundWrapper>
@@ -386,11 +711,16 @@ const MessageList = ({
   }
 
   // Build rendered list with grouping flags
+  // Determine which slice of messages to render (last N by default)
+  const displayedMessages = messages.slice(visibleStart);
   const rendered = [];
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i];
-    const prev = messages[i - 1];
-    const grouped = shouldGroupWithPrevious(prev, msg);
+  for (let i = 0; i < displayedMessages.length; i++) {
+    const msg = displayedMessages[i];
+    const prev = displayedMessages[i - 1];
+    // If this is the first rendered item but we sliced the array, compare with the
+    // real previous message in the full array to preserve grouping behavior
+    const realPrev = i === 0 ? messages[visibleStart - 1] : prev;
+    const grouped = shouldGroupWithPrevious(realPrev, msg);
     rendered.push(
       <MessageItem
         key={msg.id}
@@ -402,7 +732,12 @@ const MessageList = ({
   }
 
   return (
-    <MessagesContainer ref={containerRef} role="log" aria-live="polite">
+    <MessagesContainer
+      ref={containerRef}
+      role="log"
+      aria-live="polite"
+      onScroll={handleScroll}
+    >
       <BackgroundWrapper>
         <ChatBackgroundIcon />
       </BackgroundWrapper>

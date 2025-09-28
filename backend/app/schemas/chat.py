@@ -37,6 +37,27 @@ class ChatMessageResponse(ChatMessageBase):
         from_attributes = True
 
 
+class ProductCard(BaseModel):
+    """
+    Schema for a product card to be displayed in the chat widget
+    """
+
+    id: str = Field(..., description="Unique product identifier")
+    name: str = Field(..., description="Product name")
+    image_url: Optional[str] = Field(
+        None, description="URL of the product image"
+    )
+    price: float = Field(..., description="Product price")
+    currency: str = Field(
+        default="RUB", description="Currency of the product price"
+    )
+    product_url: Optional[str] = Field(
+        None, description="URL to the product page"
+    )
+    brand: Optional[str] = Field(None, description="Product brand")
+    category: Optional[str] = Field(None, description="Product category")
+
+
 class ChatSessionBase(BaseModel):
     """Base chat session schema"""
 
@@ -86,6 +107,13 @@ class WebSocketMessage(BaseModel):
         None, description="Error message if type is 'error'"
     )
     message_metadata: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    product_cards: Optional[List[ProductCard]] = Field(
+        None, description="List of product cards to display"
+    )
+    navigation_info: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Information for website navigation (e.g., {'category': 'dresses'})",
+    )
 
 
 class ChatHistoryRequest(BaseModel):

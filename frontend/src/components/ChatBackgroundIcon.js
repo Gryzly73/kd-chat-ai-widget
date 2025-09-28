@@ -6,13 +6,14 @@ const BackgroundDiv = styled.div`
   height: 100%;
   background-color: ${(props) => props.theme.colors.secondary};
   opacity: 0.4;
-  mask: url("/media/icons/chat_background_icon.svg") no-repeat center/contain;
-  -webkit-mask: url("/media/icons/chat_background_icon.svg") no-repeat
-    center/contain;
+  mask: url("${(props) => props.$maskUrl}") no-repeat center/contain;
+  -webkit-mask: url("${(props) => props.$maskUrl}") no-repeat center/contain;
 `;
 
+import chatBackgroundIcon from "../assets/icons/chat_background_icon.svg";
+
 const ChatBackgroundIcon = ({ className }) => (
-  <BackgroundDiv className={className} />
+  <BackgroundDiv className={className} $maskUrl={chatBackgroundIcon} />
 );
 
 export default ChatBackgroundIcon;

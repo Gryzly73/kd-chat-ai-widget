@@ -17,11 +17,13 @@ const AvatarImg = styled.img`
     hexToFilter(props.$fillColor || props.theme.colors.primary, props.theme)};
 `;
 
+import botAvatar from "../assets/icons/bot-avatar.svg";
+
 const BotAvatarIcon = ({ className, fillColor }) => (
   <AvatarImg
     className={className}
     $fillColor={fillColor}
-    src="/media/icons/bot-avatar.svg"
+    src={botAvatar}
     alt="Bot Avatar"
   />
 );

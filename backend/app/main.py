@@ -13,6 +13,7 @@ from app.api.v1.ws import router as ws_router_v1
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.database.connection import close_db, init_db
+from app.database.mysql_connection import close_mysql_db, init_mysql_db
 
 # Configure logging
 configure_logging()
@@ -29,7 +30,8 @@ async def lifespan(app: FastAPI):
     # Initialize database
     try:
         await init_db()
-        logger.info("Database initialized successfully")
+        await init_mysql_db()
+        logger.info("Databases initialized successfully")
     except Exception as e:
         logger.error("Failed to initialize database", error=str(e))
         raise
@@ -39,6 +41,7 @@ async def lifespan(app: FastAPI):
     # Cleanup
     logger.info("Shutting down Chat AI Widget Backend")
     await close_db()
+    await close_mysql_db()
 
 
 # Create FastAPI application

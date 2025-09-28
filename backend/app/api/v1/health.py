@@ -18,9 +18,15 @@ async def yandex_health_check():
     """Check YandexGPT API health"""
     yandex_gpt_service = AIService()
     try:
-        # Simple test request
+        from app.services.prompts.prompts import get_prompts
+
+        prompts = await get_prompts()
         test_messages = [{"role": "user", "text": "Привет"}]
-        response = await yandex_gpt_service.generate_response(test_messages)
+        prompt = prompts.base_prompt
+
+        response = await yandex_gpt_service.generate_response(
+            test_messages, prompt
+        )
         return {
             "status": "healthy",
             "service": "yandex_gpt",

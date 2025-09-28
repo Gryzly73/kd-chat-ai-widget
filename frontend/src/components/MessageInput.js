@@ -16,6 +16,7 @@ import {
   disabledState,
   buttonSize,
 } from "../styles/mixins";
+import ScrollToBottomButton from "./ScrollToBottomButton";
 
 const InputContainer = styled.div`
   padding: ${(props) => props.theme.spacing.lg};
@@ -25,6 +26,7 @@ const InputContainer = styled.div`
 
 const InputWrapper = styled.div`
   display: flex;
+  position: relative;
   align-items: flex-end;
   gap: ${(props) => props.theme.spacing.sm};
   background: ${(props) => props.theme.colors.background};
@@ -84,6 +86,28 @@ const CharCounter = styled.div`
 const MessageInput = React.memo(({ onSendMessage, disabled = false }) => {
   const [message, setMessage] = useState("");
   const textAreaRef = useRef(null);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
+
+  const isMessagesAtBottom = () => {
+    const messagesEl = document.querySelector('[role="log"]');
+    if (!messagesEl) return true;
+    return (
+      messagesEl.scrollHeight -
+        messagesEl.scrollTop -
+        messagesEl.clientHeight <
+      80
+    );
+  };
+
+  useEffect(() => {
+    const messagesEl = document.querySelector('[role="log"]');
+    if (!messagesEl) return undefined;
+    const onScroll = () => setShowScrollBtn(!isMessagesAtBottom());
+    // initial state
+    setShowScrollBtn(!isMessagesAtBottom());
+    messagesEl.addEventListener("scroll", onScroll, { passive: true });
+    return () => messagesEl.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (textAreaRef.current) {
@@ -167,6 +191,20 @@ const MessageInput = React.memo(({ onSendMessage, disabled = false }) => {
           >
             ➤
           </SendButton>
+          {showScrollBtn && (
+            <ScrollToBottomButton
+              aria-label="Прокрутить вниз"
+              onClick={() => {
+                const messagesEl = document.querySelector('[role="log"]');
+                if (messagesEl) {
+                  messagesEl.scrollTop = messagesEl.scrollHeight;
+                }
+                setShowScrollBtn(false);
+              }}
+            >
+              ↓
+            </ScrollToBottomButton>
+          )}
         </InputWrapper>
       </form>
     </InputContainer>

@@ -17,11 +17,13 @@ const AvatarImg = styled.img`
     hexToFilter(props.$fillColor || props.theme.colors.primary, props.theme)};
 `;
 
+import userAvatar from "../assets/icons/user-avatar.svg";
+
 const UserAvatarIcon = ({ className, fillColor }) => (
   <AvatarImg
     className={className}
     $fillColor={fillColor}
-    src="/media/icons/user-avatar.svg"
+    src={userAvatar}
     alt="User Avatar"
   />
 );

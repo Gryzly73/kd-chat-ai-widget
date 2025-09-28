@@ -19,7 +19,7 @@ logger = get_logger(__name__)
 # Create async engine
 engine = create_async_engine(
     settings.db.url,
-    echo=settings.global_.debug_mode,
+    echo=settings.global_.sql_debug_mode,
     pool_pre_ping=True,
     pool_recycle=300,
 )

@@ -3,6 +3,7 @@ Configuration module for Chat AI Widget Backend
 """
 
 import os
+from pathlib import Path
 from typing import List, Union
 
 from pydantic import Field, field_validator
@@ -14,6 +15,11 @@ class GlobalSettings(BaseSettings):
     Project configuration settings.
     """
 
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+    )
+
     project_name: str = Field(
         default="Chat AI Widget Backend", description="Project name"
     )
@@ -21,6 +27,11 @@ class GlobalSettings(BaseSettings):
         default=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     )
     debug_mode: bool = Field(default=False, description="Debug mode")
+    sql_debug_mode: bool = Field(default=False, description="SQL debug mode")
+
+    assets_base_url: str = Field(
+        default="http://localhost:8085", description="Assets base URL"
+    )
 
 
 class APISettings(BaseSettings):
@@ -64,6 +75,33 @@ class DatabaseSettings(BaseSettings):
         )
 
 
+class MySQLSettings(BaseSettings):
+    """
+    MySQL database configuration settings for product catalog.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="mysql_",
+        extra="ignore",
+    )
+
+    user: str = Field(..., description="MySQL user")
+    password: str = Field(..., description="MySQL password")
+    db: str = Field(..., description="MySQL database name")
+    host: str = Field(default="127.0.0.1", description="MySQL host")
+    port: int = Field(default=3306, description="MySQL port")
+
+    @property
+    def url(self):
+        # Using mysql+aiomysql for async MySQL connection
+        return (
+            f"mysql+aiomysql://{self.user}:{self.password}@"
+            f"{self.host}:{self.port}/{self.db}"
+        )
+
+
 class AISettings(BaseSettings):
     """
     AI configuration settings.
@@ -77,6 +115,11 @@ class AISettings(BaseSettings):
     )
 
     provider: str = Field(default="yandex")
+    # store path as Path; allow environment override as string
+    prompts_path: Path = Field(
+        default=Path("app/services/prompts/base_prompt.yml"),
+        description="Path to prompts YAML",
+    )
 
 
 class YandexAISettings(BaseSettings):
@@ -189,6 +232,7 @@ class Settings(BaseSettings):
     global_: GlobalSettings = GlobalSettings()
     api: APISettings = APISettings()
     db: DatabaseSettings = DatabaseSettings()
+    mysql_db: MySQLSettings = MySQLSettings()
     ai: AISettings = AISettings()
     yandexai: YandexAISettings = YandexAISettings()
     ollama: OllamaSettings = OllamaSettings()

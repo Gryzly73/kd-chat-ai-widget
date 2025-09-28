@@ -4,10 +4,12 @@ import { v4 as uuidv4 } from "uuid";
 import { ThemeProvider } from "styled-components";
 import { theme } from "./styles/theme";
 import ChatWidget from "./components/ChatWidget";
+import config, { getBackendUrl, getConfig } from "./config/config";
 
 /** Save a cookie */
-export function setCookie(name, value, days = 7) {
-  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+export function setCookie(name, value, days = null) {
+  const expireDays = days || getConfig("widget.cookieExpireDays", 7);
+  const expires = new Date(Date.now() + expireDays * 864e5).toUTCString();
   document.cookie = `${name}=${encodeURIComponent(
     value
   )}; expires=${expires}; path=/`;
@@ -29,23 +31,19 @@ export function generateSessionId() {
   return sessionId;
 }
 
-/** Resolve backend URL based on protocol */
-export function getBackendUrl() {
-  return window.location.protocol === "https:"
-    ? process.env.REACT_APP_BACKEND_URL_WSS
-    : process.env.REACT_APP_BACKEND_URL_WS;
-}
+// Re-export getBackendUrl from config
+export { getBackendUrl } from "./config/config";
 
 /** Initialize the chat widget */
 export function initChatWidget(containerId, sessionId = null, options = {}) {
   const defaultOptions = {
     backendUrl: getBackendUrl(),
-    apiVersion: "v1",
-    position: "bottom-right",
-    theme: "default",
-    language: "ru",
+    apiVersion: getConfig("api.version"),
+    position: getConfig("widget.position"),
+    theme: getConfig("widget.theme"),
+    language: getConfig("widget.language"),
     onError: (err) => console.error("Chat widget error:", err),
-    autoRetry: true,
+    autoRetry: getConfig("widget.autoRetry"),
   };
 
   const config = { ...defaultOptions, ...options };

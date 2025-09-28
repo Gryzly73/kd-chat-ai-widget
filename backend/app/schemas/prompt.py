@@ -1,0 +1,22 @@
+"""Pydantic schemas for base prompt structure used by AI responses."""
+
+from typing import Dict, Optional
+
+from pydantic import BaseModel, Field
+
+
+class Prompt(BaseModel):
+    """Schema for prompt."""
+
+    name: str = Field(..., description="Prompt name")
+    description: str = Field(..., description="Prompt description")
+    content: str = Field(..., description="Prompt content")
+
+
+class PromptFile(BaseModel):
+    """Schema for prompts."""
+
+    example_prompt: Prompt = Field(
+        ..., description="Example prompt definition"
+    )
+    base_prompt: Prompt = Field(..., description="Base prompt definition")
