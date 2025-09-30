@@ -1,6 +1,7 @@
 const path = require("path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
+const webpack = require("webpack");
 
 module.exports = {
   entry: "./src/widget.js",
@@ -53,6 +54,17 @@ module.exports = {
     minimize: true,
   },
   plugins: [
+    new webpack.ProvidePlugin({
+      process: "process/browser",
+    }),
+    new webpack.DefinePlugin({
+      "process.env.REACT_APP_BACKEND_URL_WS": JSON.stringify(
+        process.env.REACT_APP_BACKEND_URL_WS || ""
+      ),
+      "process.env.REACT_APP_BACKEND_URL_WSS": JSON.stringify(
+        process.env.REACT_APP_BACKEND_URL_WSS || ""
+      ),
+    }),
     new CopyWebpackPlugin({
       patterns: [
         {

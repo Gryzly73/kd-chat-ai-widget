@@ -10,8 +10,9 @@ services:
       # - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql  # Commented out - using Alembic migrations instead
     ports:
       - "5432:5432"
+    restart: unless-stopped
     networks:
-      - chat_network
+      - chat_kd_network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
@@ -28,51 +29,46 @@ services:
       - ".env.docker"
     ports:
       - "8000:8000"
-    depends_on:
-      chat_postgres:
-        condition: service_healthy
-    networks:
-      - chat_network
     volumes:
       - ./backend:/app
       # - ./backend/logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - chat_kd_network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      chat_postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  # React frontend development
+  # React frontend development (dev) and production build (prod via Dockerfile.prod)
   chat_frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: frontend/Dockerfile.prod
+      args:
+        REACT_APP_BACKEND_URL_WS: ${REACT_APP_BACKEND_URL_WS}
+        REACT_APP_BACKEND_URL_WSS: ${REACT_APP_BACKEND_URL_WSS}
+    image: chat_frontend_prod
     container_name: chat_frontend
     env_file:
       - ".env.docker"
     ports:
-      - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    depends_on:
-      - chat_nginx
-    networks:
-      - chat_network
-    command: npm start
-
-  # Nginx for production build of the widget
-  chat_nginx:
-    image: nginx:alpine
-    container_name: chat_nginx
-    ports:
       - "8080:80"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./frontend/dist:/usr/share/nginx/html
+    restart: unless-stopped
+    networks:
+      - chat_kd_network
     depends_on:
       - chat_backend
-    networks:
-      - chat_network
 
 volumes:
   postgres_data:
 
 networks:
-  chat_network:
-    driver: bridge 
+  chat_kd_network:
+    external: true

@@ -20,3 +20,7 @@ class PromptFile(BaseModel):
         ..., description="Example prompt definition"
     )
     base_prompt: Prompt = Field(..., description="Base prompt definition")
+    class_prompt: Prompt = Field(
+        ..., description="Classification prompt definition"
+    )
+    nav_prompt: Prompt = Field(..., description="Navigation prompt definition")

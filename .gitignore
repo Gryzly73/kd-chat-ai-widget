@@ -10,3 +10,6 @@ __pycache__/
 *temp*
 *.log*
 xt-*.sh
+
+.pytest_cache/
+.coverage

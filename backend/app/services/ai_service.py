@@ -61,31 +61,15 @@ class AIService:
             raise
 
     async def classify_query(
-        self, messages: List[Dict[str, Any]]
+        self, messages: List[Dict[str, Any]], prompt: Prompt
     ) -> Dict[str, Any]:
         """Run a lightweight classification of the user's intent and extract slots.
 
         Returns a dict matching `ClassifierResponse` schema.
         """
         # Build a classification prompt that returns canonical intents and examples
-        system_prompt = (
-            "Классифицируй намерение пользователя и извлеки слоты. "
-            'Верни ОДИН из канонических intents: "navigate", "search_products", "text_only". '
-            'Верни только валидный JSON с полями: {"intent":..., "slots":..., "confidence":...}. '
-            "Примеры:\n"
-            'User: "Покажи мне мужские футболки"\n'
-            '-> {"intent":"search_products","slots":{"keywords":"мужские футболки","limit":null},"confidence":0.95}\n'
-            'User: "Перейди в каталог товаров"\n'
-            '-> {"intent":"navigate","slots":{"name":"Каталог","url":"/catalog"},"confidence":0.9}\n'
-            'User: "Перечисли все разделы сайта"\n'
-            '-> {"intent":"navigate","slots":{},"confidence":0.95}\n'
-            'User: "Здравствуйте"\n'
-            '-> {"intent":"text_only","slots":{},"confidence":0.99}\n'
-            "Дополнение: распознавай вопросы о списке разделов сайта (например: 'перечисли разделы', 'какие разделы сайта', 'покажи разделы сайта') и в этом случае выставляй intent=\"navigate\" с пустыми slots и высокой confidence.\n"
-            "Инструкция: если модель не уверена — верни низкое значение confidence. Поле slots может быть пустым объектом {} или null."
-        )
 
-        openai_messages = [{"role": "system", "content": system_prompt}]
+        openai_messages = [{"role": "system", "content": prompt.content}]
         # Use only the last user message for classification to reduce tokens
         if messages:
             last = messages[-1]

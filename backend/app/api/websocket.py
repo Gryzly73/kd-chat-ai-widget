@@ -45,10 +45,9 @@ async def websocket_handler(
             from app.services.prompts.prompts import get_prompts
 
             prompts: PromptFile = await get_prompts()
-            prompt = prompts.base_prompt
 
             payload = await generate_and_persist_ai(
-                db, session_id, messages_for_ai, prompt, mysql_db_provider()
+                db, session_id, messages_for_ai, prompts, mysql_db_provider()
             )
 
             # Expect generate_and_persist_ai to return an AIResponse instance

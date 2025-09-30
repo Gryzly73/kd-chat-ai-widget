@@ -1,0 +1,29 @@
+FROM node:18-alpine AS builder
+WORKDIR /app
+
+ARG REACT_APP_BACKEND_URL_WS
+ARG REACT_APP_BACKEND_URL_WSS
+ENV REACT_APP_BACKEND_URL_WS=${REACT_APP_BACKEND_URL_WS}
+ENV REACT_APP_BACKEND_URL_WSS=${REACT_APP_BACKEND_URL_WSS}
+
+# Copy package files from frontend directory and install
+# Copy package files from frontend directory
+COPY frontend/package*.json ./
+
+# Install build tools required for some native modules, install deps, then remove build tools
+RUN apk add --no-cache --virtual .gyp python3 make g++ \
+  && npm ci --silent \
+  && apk del .gyp
+
+# Copy frontend sources only
+COPY frontend/ .
+# Build standalone widget into /app/dist
+RUN npm run build:widget
+
+FROM nginx:alpine
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+
+

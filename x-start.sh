@@ -17,9 +17,23 @@ fi
 # Create directories
 mkdir -p backend/logs frontend/dist
 
+# Ensure docker network exists
+NETWORK_NAME="chat_kd_network"
+if ! docker network inspect "$NETWORK_NAME" >/dev/null 2>&1; then
+    echo "Docker network $NETWORK_NAME not found. Creating..."
+    if docker network create "$NETWORK_NAME" >/dev/null; then
+        echo "Docker network $NETWORK_NAME created."
+    else
+        echo "Failed to create docker network $NETWORK_NAME"
+        exit 1
+    fi
+else
+    echo "Docker network $NETWORK_NAME already exists."
+fi
+
 # Stop existing containers and start services
 docker compose down
-docker compose up -d --build
+docker compose --env-file .env.docker up --build -d
 
 echo "Chat AI Widget started successfully!"
 echo "Widget Demo: http://localhost:8080"

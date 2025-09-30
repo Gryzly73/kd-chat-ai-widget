@@ -11,6 +11,17 @@ const isDevelopment =
 
 const isProduction = !isDevelopment;
 
+// Env overrides for full websocket URL (can be with or without protocol)
+const envWsRaw = process.env.REACT_APP_BACKEND_URL_WS || null;
+const envWssRaw = process.env.REACT_APP_BACKEND_URL_WSS || null;
+
+// Ensure websocket URL has proper protocol (ws/wss) when raw value provided
+function ensureWsProtocol(raw, secure = false) {
+  if (!raw) return null;
+  if (raw.startsWith("ws://") || raw.startsWith("wss://")) return raw;
+  return `${secure ? "wss" : "ws"}://${raw}`;
+}
+
 // Base configuration
 const config = {
   // Environment detection
@@ -29,18 +40,40 @@ const config = {
   // WebSocket URLs
   websocket: {
     development: {
-      //   ws: "ws://localhost:8080/api/v1",
-      ws: "ws://localhost:8000/api/v1",
-      //   wss: "wss://localhost:8080/api/v1",
-      wss: "wss://localhost:8000/api/v1",
+      // Use explicit .env urls if provided. Expected values:
+      // REACT_APP_BACKEND_URL_WS=localhost:8000/api/v1
+      // or full URL REACT_APP_BACKEND_URL_WS=ws://localhost:8000/api/v1
+      ws: ensureWsProtocol(envWsRaw, false) || "ws://localhost:8000/api/v1",
+      wss: ensureWsProtocol(envWssRaw, true) || "wss://localhost:8000/api/v1",
     },
     production: {
-      ws: `ws://${
-        typeof window !== "undefined" ? window.location.host : "localhost"
-      }/api/v1`,
-      wss: `wss://${
-        typeof window !== "undefined" ? window.location.host : "localhost"
-      }/api/v1`,
+      // Prefer .env overrides in production; otherwise use current host with
+      // its protocol/port, falling back to localhost:8080 when no host is
+      // available (e.g., server-side rendering or container without window).
+      ws: (function () {
+        if (typeof window !== "undefined") {
+          return window.location.protocol === "https:"
+            ? ensureWsProtocol(envWssRaw, true) ||
+                `wss://${window.location.host}/api/v1`
+            : ensureWsProtocol(envWsRaw, false) ||
+                `ws://${window.location.host}/api/v1`;
+        }
+        return (
+          ensureWsProtocol(envWsRaw, false) || "ws://localhost:8080/api/v1"
+        );
+      })(),
+      wss: (function () {
+        if (typeof window !== "undefined") {
+          return window.location.protocol === "https:"
+            ? ensureWsProtocol(envWssRaw, true) ||
+                `wss://${window.location.host}/api/v1`
+            : ensureWsProtocol(envWsRaw, false) ||
+                `ws://${window.location.host}/api/v1`;
+        }
+        return (
+          ensureWsProtocol(envWssRaw, true) || "wss://localhost:8080/api/v1"
+        );
+      })(),
     },
   },
 

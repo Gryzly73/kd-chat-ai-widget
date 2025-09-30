@@ -232,7 +232,7 @@ class Settings(BaseSettings):
     global_: GlobalSettings = GlobalSettings()
     api: APISettings = APISettings()
     db: DatabaseSettings = DatabaseSettings()
-    mysql_db: MySQLSettings = MySQLSettings()
+    products_db: MySQLSettings = MySQLSettings()
     ai: AISettings = AISettings()
     yandexai: YandexAISettings = YandexAISettings()
     ollama: OllamaSettings = OllamaSettings()

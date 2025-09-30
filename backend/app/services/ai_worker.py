@@ -23,12 +23,14 @@ async def generate_and_persist_ai(
     db: AsyncSession,
     session_id: str,
     messages_for_ai: List[Dict[str, Any]],
-    prompt: PromptFile,
+    prompts: PromptFile,
     mysql_db_provider: Optional[Callable[[], AsyncGenerator]] = None,
 ) -> AIResponse:
     """Generate AI response, search products if requested, persist assistant message and return AIResponse."""
     # Step 1: classify user intent with lightweight classifier
-    classifier_result = await ai_service.classify_query(messages_for_ai)
+    classifier_result = await ai_service.classify_query(
+        messages_for_ai, prompts.class_prompt
+    )
 
     # Pydantic model live import to validate classifier result
     from pydantic import ValidationError as PydanticValidationError
@@ -44,7 +46,7 @@ async def generate_and_persist_ai(
             extra={"raw": classifier_result},
         )
         full_response = await ai_service.generate_response(
-            messages_for_ai, prompt
+            messages_for_ai, prompts.base_prompt
         )
         if not full_response or not full_response.get("text"):
             raise RuntimeError(
@@ -104,13 +106,10 @@ async def generate_and_persist_ai(
                 # Build navigation prompt that forces selection of the most specific
                 # (leaf) section. Requirements:
                 nav_prompt_content = (
-                    "Доступные разделы сайта (site_map):\n"
-                    + json.dumps(site_map, ensure_ascii=False, indent=2)
-                    + "\n\nИнструкция: найдите самый специфичный (leaf) раздел, соответствующий запросу пользователя.\n"
-                    + "Если есть несколько подходящих разделов — выберите тот, у которого самый длинный путь (url).\n"
-                    + 'НЕЛЬЗЯ возвращать общие разделы верхнего уровня (например "Каталог"), если есть более конкретный раздел.\n'
-                    + 'Верните только один JSON-объект с полями: {"name": "...", "url": "..."}.\n'
-                    + 'Если ничего подходящего не найдено — верните {"name": null, "url": null}. '
+                    "Доступные разделы сайта (site_map):\n\n"
+                    f"{json.dumps(site_map, ensure_ascii=False, indent=2)}"
+                    "\n\n\n"
+                    f"{prompts.nav_prompt.content}"
                 )
 
                 # include last user message (if any) so the model can match site_map
@@ -126,13 +125,12 @@ async def generate_and_persist_ai(
 
                 # call generator with augmented prompt: system, user query, then site_map+instructions
                 augmented_messages = [
-                    {"role": "system", "content": prompt.content},
                     {"role": "user", "content": last_user_content},
                     {"role": "user", "content": nav_prompt_content},
                 ]
                 try:
                     nav_resp = await ai_service.generate_response(
-                        augmented_messages, prompt
+                        augmented_messages, prompts.base_prompt
                     )
                 except Exception:
                     logger.exception(
@@ -171,13 +169,13 @@ async def generate_and_persist_ai(
         else:
             # For text_only or unknown intents, ask the main generator to produce final answer
             full_response = await ai_service.generate_response(
-                messages_for_ai, prompt
+                messages_for_ai, prompts.base_prompt
             )
 
     else:
         # Not confident or classifier invalid — fall back to full generation
         full_response = await ai_service.generate_response(
-            messages_for_ai, prompt
+            messages_for_ai, prompts.base_prompt
         )
 
     if not full_response or not full_response.get("text"):
