@@ -1,143 +1,406 @@
 [
-    {
-      "name": "Главная",
-      "url": "/",
-      "children": [
-        {
-          "name": "Каталог",
-          "url": "/catalog",
-          "children": [
-            {
-              "name": "Постельное бельё",
-              "url": "/catalog/postelnoe-bele"
-            },
-            {
-              "name": "Посуда и сервировка",
-              "url": "/catalog/posuda-i-servirovka",
-              "children": [
-                { "name": "Тарелки", "url": "/catalog/posuda-i-servirovka/tarelki" },
-                { "name": "Блюда", "url": "/catalog/posuda-i-servirovka/bluda" },
-                { "name": "Салатники", "url": "/catalog/posuda-i-servirovka/salatniki" },
-                { "name": "Бокалы для вина и шампанского", "url": "/catalog/posuda-i-servirovka/bokaly-dlya-vina-i-shampanskogo" },
-                { "name": "Бокалы для пива и коньяка", "url": "/catalog/posuda-i-servirovka/bokaly-dlya-piva-i-konyaka" },
-                { "name": "Стаканы и рюмки", "url": "/catalog/posuda-i-servirovka/stakany-i-ryumki" },
-                { "name": "Графины", "url": "/catalog/posuda-i-servirovka/grafiny" },
-                { "name": "Для чая и кофе", "url": "/catalog/posuda-i-servirovka/dlya-chaya-i-kofe" },
-                { "name": "Чайные и кофейные пары", "url": "/catalog/posuda-i-servirovka/chaynye-i-kofeynye-pary" },
-                { "name": "Конфетницы", "url": "/catalog/posuda-i-servirovka/konfetnitsy" },
-                { "name": "Сахарницы", "url": "/catalog/posuda-i-servirovka/sakharnitsy" },
-                { "name": "Чайники и кофейники", "url": "/catalog/posuda-i-servirovka/chayniki-i-kofeyniki" },
-                { "name": "Вазы и этажерки", "url": "/catalog/posuda-i-servirovka/vazy-i-etazherki" },
-                { "name": "Столовые приборы", "url": "/catalog/posuda-i-servirovka/stolovye-pribory" },
-                { "name": "Прочие", "url": "/catalog/posuda-i-servirovka/prochie" }
-              ]
-            },
-            {
-              "name": "Одеяла",
-              "url": "/catalog/odeyala"
-            },
-            {
-              "name": "Подушки",
-              "url": "/catalog/podushki",
-              "children": [
-                { "name": "Декоративные", "url": "/catalog/podushki/dekorativnye" },
-                { "name": "Для сна", "url": "/catalog/podushki/dlya-sna" }
-              ]
-            },
-            {
-              "name": "Пледы",
-              "url": "/catalog/pledy"
-            },
-            {
-              "name": "Столовая",
-              "url": "/catalog/stolovaya",
-              "children": [
-                { "name": "Скатерти", "url": "/catalog/stolovaya/skaterti" },
-                { "name": "Дорожки", "url": "/catalog/stolovaya/dorozhki" },
-                { "name": "Плейсматы", "url": "/catalog/stolovaya/pleysmaty" },
-                { "name": "Салфетки", "url": "/catalog/stolovaya/salfetki" },
-                { "name": "Кольца для салфеток", "url": "/catalog/stolovaya/koltsa-dlya-salfetok" },
-                { "name": "Подносы", "url": "/catalog/stolovaya/podnosy" },
-                { "name": "Чаши", "url": "/catalog/stolovaya/chashi" }
-              ]
-            },
-            {
-              "name": "Декор",
-              "url": "/catalog/dekor",
-              "children": [
-                { "name": "Вазы", "url": "/catalog/dekor/vazy" },
-                { "name": "Шкатулки", "url": "/catalog/dekor/shkatulki" },
-                { "name": "Свечи", "url": "/catalog/dekor/svechi" },
-                { "name": "Скульптуры", "url": "/catalog/dekor/skulptury" },
-                { "name": "Диффузоры", "url": "/catalog/dekor/diffuzory" },
-                { "name": "Аксессуары для хранения", "url": "/catalog/dekor/aksessuary-dlya-khraneniya" },
-                { "name": "Настольные игры", "url": "/catalog/dekor/nastolnye-igry" },
-                { "name": "Офисные аксессуары", "url": "/catalog/dekor/ofisnye-aksessuary" }
-              ]
-            },
-            {
-              "name": "Ванная",
-              "url": "/catalog/vannaya",
-              "children": [
-                { "name": "Аксессуары", "url": "/catalog/vannaya/aksessuary" },
-                { "name": "Коврики", "url": "/catalog/vannaya/kovriki" },
-                { "name": "Полотенца", "url": "/catalog/vannaya/polotentsa" }
-              ]
-            },
-            {
-              "name": "Одежда и обувь",
-              "url": "/catalog/odezhda-i-obuv",
-              "children": [
-                { "name": "Халаты", "url": "/catalog/odezhda-i-obuv/khalaty" },
-                { "name": "Пижамы и сорочки женские", "url": "/catalog/odezhda-i-obuv/pizhamy-i-sorochki-zhenskie" },
-                { "name": "Костюмы женские", "url": "/catalog/odezhda-i-obuv/kostyumy-zhenskie" },
-                { "name": "Костюмы мужские", "url": "/catalog/odezhda-i-obuv/kostyumy-muzhskie" },
-                { "name": "Тапочки женские", "url": "/catalog/odezhda-i-obuv/tapochki-zhenskie" },
-                { "name": "Тапочки мужские", "url": "/catalog/odezhda-i-obuv/tapochki-muzhskie" },
-                { "name": "Аксессуары", "url": "/catalog/odezhda-i-obuv/aksessuary" }
-              ]
-            },
-            { "name": "Книги", "url": "/catalog/knigi" },
-            { "name": "Уникальные изделия", "url": "/catalog/unikalnye-izdeliya" },
-            { "name": "Серебро", "url": "/catalog/serebro" }
-          ]
-        },
-        {
-          "name": "Мир культуры дома",
-          "url": "/mir-kultury-doma"
-        },
-        {
-          "name": "Покупателям",
-          "url": "/pokupatelyam",
-          "children": [
-            { "name": "Бонусная программа", "url": "/pokupatelyam/bonus-program" },
-            { "name": "Доставка и возврат", "url": "/pokupatelyam/dostavka-i-vozvrat" },
-            { "name": "Служба поддержки", "url": "/pokupatelyam/sluzhba-podderzhki" },
-            { "name": "FAQ", "url": "/pokupatelyam/faq" }
-          ]
-        },
-        {
-          "name": "Партнёрам",
-          "url": "/partneram",
-          "children": [
-            { "name": "Дизайнерам и декораторам", "url": "/partneram/dizayneram-i-dekoratoram" },
-            { "name": "Для гостиниц и ресторанов", "url": "/partneram/dlya-gostinits-i-restoranov" }
-          ]
-        },
-        { "name": "О бренде", "url": "/o-brende" },
-        { "name": "Бутики", "url": "/butiki" },
-        { "name": "Контакты", "url": "/kontakty" },
-        { "name": "Новости", "url": "/novosti" },
-        { "name": "Аккаунт", "url": "/account/login" },
-        { "name": "Корзина", "url": "/cart" },
-        { "name": "Политика cookies", "url": "/policy/cookies" },
-        { "name": "Политика конфиденциальности", "url": "/policy/confidential" },
-        { "name": "Публичная оферта", "url": "/policy/publichnaya-oferta" },
-        { "name": "Пользовательское соглашение", "url": "/policy/polzovatelskoe-soglashenie" },
-        { "name": "Согласие на обработку", "url": "/policy/soglasie-na-obrabotku" },
-        { "name": "Согласие на рассылку", "url": "/policy/soglasie-na-rassylku" },
-        { "name": "Реквизиты", "url": "/policy/rekvizity" }
-      ]
-    }
-  ]
-  
+  {
+    "name": "Главная",
+    "url": "/",
+    "children": [
+      {
+        "name": "Каталог",
+        "url": "/catalog",
+        "children": [
+          {
+            "name": "Постельное белье",
+            "url": "/catalog/postel-noe-bel-e",
+            "children": [
+              {
+                "name": "Постельное бельё",
+                "url": "/catalog/postel-noe-bel-e-137"
+              },
+              {
+                "name": "Наволочки",
+                "url": "/catalog/navolochki"
+              }
+            ]
+          },
+          {
+            "name": "Посуда и сервировка",
+            "url": "/catalog/posuda-i-servirovka",
+            "children": [
+              {
+                "name": "Тарелки",
+                "url": "/catalog/tarelki"
+              },
+              {
+                "name": "Блюда",
+                "url": "/catalog/blyuda"
+              },
+              {
+                "name": "Салатники",
+                "url": "/catalog/salatniki"
+              },
+              {
+                "name": "Бокалы для вина и шампанского",
+                "url": "/catalog/bokaly-dlya-vina-i-shampanskogo"
+              },
+              {
+                "name": "Бокалы для пива и коньяка",
+                "url": "/catalog/bokaly-dlya-piva-i-kon-yaka"
+              },
+              {
+                "name": "Стаканы и рюмки для напитков",
+                "url": "/catalog/stakany-i-ryumki-dlya-napitkov"
+              },
+              {
+                "name": "Графины",
+                "url": "/catalog/grafiny"
+              },
+              {
+                "name": "Для чая и кофе",
+                "url": "/catalog/dlya-chaya-i-kofe"
+              },
+              {
+                "name": "Чайные и кофейные пары",
+                "url": "/catalog/chaynye-i-kofeynye-pary"
+              },
+              {
+                "name": "Конфетницы",
+                "url": "/catalog/konfetnicy"
+              },
+              {
+                "name": "Сахарницы",
+                "url": "/catalog/saharnicy"
+              },
+              {
+                "name": "Чайники и кофейники",
+                "url": "/catalog/chayniki-i-kofeyniki"
+              },
+              {
+                "name": "Вазы и этажерки",
+                "url": "/catalog/vazy-i-etazherki"
+              },
+              {
+                "name": "Столовые приборы",
+                "url": "/catalog/stolovye-pribory"
+              },
+              {
+                "name": "Прочие предметы сервировки",
+                "url": "/catalog/prochie-predmety-servirovki"
+              }
+            ]
+          },
+          {
+            "name": "Одеяла",
+            "url": "/catalog/odeyala"
+          },
+          {
+            "name": "Подушки",
+            "url": "/catalog/podushki",
+            "children": [
+              {
+                "name": "Декоративные подушки",
+                "url": "/catalog/dekorativnye-podushki"
+              },
+              {
+                "name": "Подушки для сна",
+                "url": "/catalog/podushki-dlya-sna"
+              }
+            ]
+          },
+          {
+            "name": "Пледы",
+            "url": "/catalog/pledy"
+          },
+          {
+            "name": "Столовая",
+            "url": "/catalog/stolovaya",
+            "children": [
+              {
+                "name": "Скатерти",
+                "url": "/catalog/skaterti"
+              },
+              {
+                "name": "Дорожки",
+                "url": "/catalog/dorozhki"
+              },
+              {
+                "name": "Плейсматы",
+                "url": "/catalog/pleysmaty"
+              },
+              {
+                "name": "Салфетки",
+                "url": "/catalog/salfetki"
+              },
+              {
+                "name": "Конверты для столовых приборов и кольца для салфеток",
+                "url": "/catalog/konverty-dlya-stolovyh-priborov-i-kol-ca-dlya-salfetok"
+              },
+              {
+                "name": "Подносы",
+                "url": "/catalog/podnosy"
+              },
+              {
+                "name": "Чаши",
+                "url": "/catalog/chashi"
+              }
+            ]
+          },
+          {
+            "name": "Декор для дома",
+            "url": "/catalog/dekor-dlya-doma",
+            "children": [
+              {
+                "name": "Вазы",
+                "url": "/catalog/vazy"
+              },
+              {
+                "name": "Шкатулки",
+                "url": "/catalog/shkatulki"
+              },
+              {
+                "name": "Свечи и подсвечники",
+                "url": "/catalog/svechi-i-podsvechniki"
+              },
+              {
+                "name": "Скульптуры и фигурки",
+                "url": "/catalog/skul-ptury-i-figurki"
+              },
+              {
+                "name": "Диффузоры",
+                "url": "/catalog/diffuzory"
+              },
+              {
+                "name": "Аксессуары для хранения",
+                "url": "/catalog/aksessuary-dlya-hraneniya"
+              },
+              {
+                "name": "Настольные игры",
+                "url": "/catalog/nastol-nye-igry"
+              },
+              {
+                "name": "Офисные аксессуары и сувениры",
+                "url": "/catalog/ofisnye-aksessuary-i-suveniry"
+              }
+            ]
+          },
+          {
+            "name": "Ванная",
+            "url": "/catalog/vannaya",
+            "children": [
+              {
+                "name": "Аксессуары для ванной комнаты",
+                "url": "/catalog/aksessuary-dlya-vannoy-komnaty"
+              },
+              {
+                "name": "Коврики для ванной",
+                "url": "/catalog/kovriki-dlya-vannoy"
+              },
+              {
+                "name": "Полотенца",
+                "url": "/catalog/polotenca"
+              }
+            ]
+          },
+          {
+            "name": "Одежда и обувь",
+            "url": "/catalog/odezhda-i-obuv",
+            "children": [
+              {
+                "name": "Халаты",
+                "url": "/catalog/halaty"
+              },
+              {
+                "name": "Пижамы и сорочки женские",
+                "url": "/catalog/pizhamy-i-sorochki-zhenskie"
+              },
+              {
+                "name": "Костюмы женские",
+                "url": "/catalog/kostyumy-zhenskie"
+              },
+              {
+                "name": "Костюмы мужские",
+                "url": "/catalog/kostyumy-muzhskie"
+              },
+              {
+                "name": "Тапочки женские",
+                "url": "/catalog/tapochki-zhenskie"
+              },
+              {
+                "name": "Тапочки мужские",
+                "url": "/catalog/tapochki-muzhskie"
+              },
+              {
+                "name": "Аксессуары",
+                "url": "/catalog/aksessuary"
+              }
+            ]
+          },
+          {
+            "name": "Книги",
+            "url": "/catalog/knigi"
+          },
+          {
+            "name": "Чашки",
+            "url": "/catalog/chashki"
+          },
+          {
+            "name": "Уникальные изделия",
+            "url": "/catalog/eksklyuzivnye-izdeliya"
+          },
+          {
+            "name": "Зеркала",
+            "url": "/catalog/zerkala"
+          },
+          {
+            "name": "Кресла и стулья",
+            "url": "/catalog/kresla-i-stul-ya"
+          },
+          {
+            "name": "Пуфы и банкетки",
+            "url": "/catalog/pufy-i-banketki"
+          },
+          {
+            "name": "Светильники и люстры",
+            "url": "/catalog/svetil-niki-i-lyustry"
+          },
+          {
+            "name": "Столы",
+            "url": "/catalog/stoly"
+          },
+          {
+            "name": "Образцы (тип изделия)",
+            "url": "/catalog/obrazcy-tip-izdeliya"
+          },
+          {
+            "name": "Серебряные изделия",
+            "url": "/catalog/serebryanye-izdeliya"
+          }
+        ]
+      },
+      {
+        "name": "Новости",
+        "url": "/blog"
+      },
+      {
+        "name": "Order",
+        "url": "/order"
+      },
+      {
+        "name": "Lk",
+        "url": "/lk"
+      },
+      {
+        "name": "Offline",
+        "url": "/offline"
+      },
+      {
+        "name": "Мир культуры дома",
+        "url": "/mir-kultury-doma",
+        "children": [
+          {
+            "name": "О бренде",
+            "url": "/o-brende"
+          },
+          {
+            "name": "Бутики",
+            "url": "/magaziny"
+          },
+          {
+            "name": "Контакты",
+            "url": "/kontakty"
+          }
+        ]
+      },
+      {
+        "name": "Покупателям",
+        "url": "/pokupatelyam",
+        "children": [
+          {
+            "name": "Доставка и возврат",
+            "url": "/dostavka-i-vozvrat"
+          },
+          {
+            "name": "Служба поддержки",
+            "url": "/sluzhba-podderzhki"
+          },
+          {
+            "name": "FAQ",
+            "url": "/faq"
+          }
+        ]
+      },
+      {
+        "name": "Партнёрам",
+        "url": "/partneram",
+        "children": [
+          {
+            "name": "Дизайнерам и декораторам",
+            "url": "/dizayneram-i-dekoratoram"
+          },
+          {
+            "name": "Для гостиниц и ресторанов",
+            "url": "/dlya-gostinic-i-restoranov"
+          }
+        ]
+      },
+      {
+        "name": "Новости",
+        "url": "/blog"
+      },
+      {
+        "name": "Условия продажи",
+        "url": "/usloviya-prodazhi"
+      },
+      {
+        "name": "Политика конфиденциальности",
+        "url": "/privacy"
+      },
+      {
+        "name": "Каталог",
+        "url": "/catalog"
+      },
+      {
+        "name": "Поиск",
+        "url": "/poisk"
+      },
+      {
+        "name": "Избранное",
+        "url": "/favorites"
+      },
+      {
+        "name": "Оформление заказа",
+        "url": "/order"
+      },
+      {
+        "name": "Политика обработки файлов cookie",
+        "url": "/cookie"
+      },
+      {
+        "name": "Восстановление доступа",
+        "url": "/forgot"
+      },
+      {
+        "name": "Согласие на обработку персональных данных",
+        "url": "/soglasie-na-obrabotku-personal-nyh-dannyh"
+      },
+      {
+        "name": "Согласие на получение рассылки",
+        "url": "/soglasie-na-poluchenie-rassylki"
+      },
+      {
+        "name": "Политика обработки файлов cookie сайта",
+        "url": "/politika-obrabotki-faylov-cookie-sayta"
+      },
+      {
+        "name": "Публичная оферта",
+        "url": "/publichnaya-oferta"
+      },
+      {
+        "name": "Реквизиты",
+        "url": "/rekvizity"
+      },
+      {
+        "name": "Политика конфиденциальности",
+        "url": "/politika-konfidencial-nosti"
+      }
+    ]
+  }
+]
