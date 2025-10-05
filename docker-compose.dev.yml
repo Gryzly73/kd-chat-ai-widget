@@ -1,0 +1,74 @@
+services:
+  # PostgreSQL база данных для чата
+  chat_postgres:
+    image: postgres:15
+    container_name: chat_postgres
+    env_file:
+      - ".env.docker"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql  # Commented out - using Alembic migrations instead
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - chat_kd_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI backend
+  chat_backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chat_backend
+    env_file:
+      - ".env.docker"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      # - ./backend/logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - chat_kd_network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      chat_postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # React frontend development (dev) and production build (prod via Dockerfile.prod)
+  chat_frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.prod
+      args:
+        REACT_APP_BACKEND_URL_WS: ${REACT_APP_BACKEND_URL_WS}
+        REACT_APP_BACKEND_URL_WSS: ${REACT_APP_BACKEND_URL_WSS}
+    image: chat_frontend_prod
+    container_name: chat_frontend
+    env_file:
+      - ".env.docker"
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    networks:
+      - chat_kd_network
+    depends_on:
+      - chat_backend
+
+volumes:
+  postgres_data:
+
+networks:
+  chat_kd_network:
+    external: true

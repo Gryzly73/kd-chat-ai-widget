@@ -24,3 +24,6 @@ class PromptFile(BaseModel):
         ..., description="Classification prompt definition"
     )
     nav_prompt: Prompt = Field(..., description="Navigation prompt definition")
+    site_map_prompt: Prompt = Field(
+        ..., description="Site map polishing prompt"
+    )

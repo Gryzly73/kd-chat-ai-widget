@@ -11,6 +11,7 @@ class AIProductsQuery(BaseModel):
     price_min: float | None = Field(default=None)
     price_max: float | None = Field(default=None)
     keywords: str | None = Field(default=None)
+    item_name: str | None = Field(default=None)
     category: str | None = Field(default=None)
     limit: int | None = Field(default=None)
 

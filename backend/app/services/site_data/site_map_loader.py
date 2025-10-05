@@ -11,6 +11,7 @@ import aiofiles
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.services.utils.url_utils import build_asset_url
 
 logger = get_logger(__name__)
 
@@ -18,27 +19,9 @@ logger = get_logger(__name__)
 _CACHE: Any = None
 
 
-def _is_external_url(url: str) -> bool:
-    """Return True if `url` is absolute/external (http(s) or protocol-relative)."""
-    return bool(url) and (
-        url.startswith("http://")
-        or url.startswith("https://")
-        or url.startswith("//")
-    )
-
-
 def _link_url_handler(link_url: str) -> str:
-    """Normalize link URL."""
-    if not link_url:
-        return link_url
-
-    if _is_external_url(link_url):
-        return link_url
-
-    base = settings.global_.assets_base_url.rstrip("/")
-    if link_url.startswith("/"):
-        return f"{base}{link_url}"
-    return f"{base}/{link_url}"
+    """Normalize link URL using shared url utils."""
+    return build_asset_url(link_url, settings.global_.assets_base_url)
 
 
 async def get_site_map() -> Any:

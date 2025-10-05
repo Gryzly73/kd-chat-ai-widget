@@ -73,3 +73,14 @@ app.add_middleware(
 app.include_router(chat_router_v1, prefix=f"/api/v1")
 app.include_router(ws_router_v1, prefix=f"/api/v1")
 app.include_router(health_router_v1, prefix=f"/api/v1")
+
+
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    """Global health check endpoint"""
+    return {
+        "status": "healthy",
+        "service": settings.global_.backend_service_name,
+        "version": settings.api.version,
+    }

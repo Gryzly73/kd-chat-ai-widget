@@ -2,15 +2,28 @@
 AI provider implementations and factory.
 """
 
+import asyncio
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from openai import AsyncOpenAI
+from pydantic import BaseModel
 
 from app.core.config import settings
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+class ProviderResponse(BaseModel):
+    """Uniform adapter returned by AI providers.
+
+    - content: main text content extracted from the provider response
+    - raw: original provider response object for callers that need full access
+    """
+
+    content: str
+    raw: Any
 
 
 class BaseAIProvider(ABC):
@@ -22,8 +35,8 @@ class BaseAIProvider(ABC):
         messages: List[Dict[str, str]],
         temperature: float,
         max_tokens: int,
-    ) -> Any:
-        """Create a completion for the given messages."""
+    ) -> ProviderResponse:
+        """Create a completion for the given messages and return a ProviderResponse."""
 
 
 class YandexProvider(BaseAIProvider):
@@ -43,12 +56,17 @@ class YandexProvider(BaseAIProvider):
         max_tokens: int,
     ) -> Any:
         """Forward request to Yandex-compatible AsyncOpenAI client."""
-        return await self.client.chat.completions.create(
+        raw = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
         )
+        try:
+            content = raw.choices[0].message.content
+        except Exception:
+            content = ""
+        return ProviderResponse(content=content, raw=raw)
 
 
 class OllamaProvider(BaseAIProvider):
@@ -67,18 +85,53 @@ class OllamaProvider(BaseAIProvider):
         max_tokens: int,
     ) -> Any:
         """Forward request to Ollama via AsyncOpenAI client."""
-        return await self.client.chat.completions.create(
+        raw = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
         )
+        try:
+            content = raw.choices[0].message.content
+        except Exception:
+            content = ""
+        return ProviderResponse(content=content, raw=raw)
 
 
-def get_provider(name: str) -> BaseAIProvider:
-    """Factory: return provider instance for given name."""
-    if name == "yandex":
-        return YandexProvider()
-    if name == "ollama":
-        return OllamaProvider()
-    raise ValueError(f"Unsupported AI provider: {name}")
+async def get_provider(name: str) -> BaseAIProvider:
+    """Async factory: return provider instance for given name."""
+    global _provider_cache
+    async with _cache_lock:
+        provider = _provider_cache.get(name)
+        if provider is not None:
+            return provider
+
+        if name == "yandex":
+            provider = YandexProvider()
+        elif name == "ollama":
+            provider = OllamaProvider()
+        else:
+            raise ValueError(f"Unsupported AI provider: {name}")
+
+        _provider_cache[name] = provider
+        logger.debug("Cached AI provider instance for name=%s", name)
+        return provider
+
+
+# Module-level provider cache and lock
+_provider_cache: Dict[str, BaseAIProvider] = {}
+_cache_lock = asyncio.Lock()
+
+
+async def clear_provider_cache() -> None:
+    """Clear the cached provider instances. Intended for tests and reconfiguration."""
+    global _provider_cache
+    async with _cache_lock:
+        _provider_cache = {}
+        logger.debug("Cleared AI provider cache")
+
+
+async def get_cached_provider_names() -> List[str]:
+    """Return list of provider names currently cached."""
+    async with _cache_lock:
+        return list(_provider_cache.keys())

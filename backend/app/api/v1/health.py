@@ -39,14 +39,3 @@ async def yandex_health_check():
             "service": "yandex_gpt",
             "error": str(e),
         }
-
-
-# Health check endpoint
-@router.get("/")
-async def health_check():
-    """Global health check endpoint"""
-    return {
-        "status": "healthy",
-        "service": settings.global_.project_name,
-        "version": settings.api.version,
-    }

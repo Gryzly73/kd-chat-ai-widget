@@ -23,6 +23,9 @@ class GlobalSettings(BaseSettings):
     project_name: str = Field(
         default="Chat AI Widget Backend", description="Project name"
     )
+    backend_service_name: str = Field(
+        default="chat_backend", description="Service name"
+    )
     base_dir: str = Field(
         default=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     )

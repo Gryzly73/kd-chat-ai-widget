@@ -3,8 +3,7 @@ AI service implementation using OpenAI client with support for YandexGPT and Oll
 """
 
 import json
-import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from pydantic import ValidationError
 
@@ -12,7 +11,12 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.ai_response import AIResponse
 from app.schemas.prompt import Prompt
-from app.services.ai_providers import BaseAIProvider, get_provider
+from app.services.ai_parser import extract_json_from_text, parse_ai_response
+from app.services.ai_providers import (
+    BaseAIProvider,
+    ProviderResponse,
+    get_provider,
+)
 
 logger = get_logger(__name__)
 
@@ -20,45 +24,47 @@ TEMPERATURE = 0.2
 MAX_TOKENS = 1000
 
 
-def _extract_json_from_text(text: str) -> str | None:
-    """Extract first JSON object from text if present"""
-    # Simple regex to find {...} block - non-greedy
-    m = re.search(r"\{[\s\S]*\}\s*$", text)
-    if m:
-        return m.group(0)
-    # fallback: try to find first balanced braces block
-    m = re.search(r"\{", text)
-    if not m:
-        return None
-    start = m.start()
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : i + 1]
-    return None
-
-
 class AIService:
     """Service for interacting with AI providers using provider factory."""
 
     def __init__(self):
-        """Initialize AI service with provider instance."""
+        """Initialize AI service; provider is resolved lazily in async context."""
         self.provider_name = settings.ai.provider
-        self.provider: BaseAIProvider = get_provider(self.provider_name)
+        self.provider: Optional[BaseAIProvider] = None
+
+    async def _ensure_provider(self) -> None:
+        """Ensure provider instance is available (resolve async factory)."""
+        if self.provider is None:
+            self.provider = await get_provider(self.provider_name)
 
     async def generate_response(
         self, messages: List[Dict[str, Any]], prompt: Prompt
-    ) -> Dict[str, Any]:
-        """Generate AI response using the configured provider."""
+    ) -> AIResponse | Dict[str, Any]:
+        """Generate AI response using the configured provider.
+
+        Returns either an `AIResponse` instance or a raw dict (for navigation-like
+        objects). Parsing and validation delegated to `ai_parser.parse_ai_response`.
+        """
         try:
-            return await self._generate_openai_response(messages, prompt)
+            raw = await self._generate_openai_response(messages, prompt)
         except Exception as e:
             logger.exception(f"Unexpected error in {self.provider_name}: {e}")
             raise
+
+        # If provider already returned a dict/AIResponse-like dict, try to parse
+        if isinstance(raw, dict) and raw.get("text") is None:
+            # Possibly a navigation dict — return as-is
+            return raw
+
+        # raw may be a dict with text or a raw text string; normalize to string
+        response_text = (
+            raw
+            if isinstance(raw, str)
+            else raw.get("text") if isinstance(raw, dict) else str(raw)
+        )
+
+        parsed = parse_ai_response(response_text)
+        return parsed
 
     async def classify_query(
         self, messages: List[Dict[str, Any]], prompt: Prompt
@@ -69,62 +75,82 @@ class AIService:
         """
         # Build a classification prompt that returns canonical intents and examples
 
-        openai_messages = [{"role": "system", "content": prompt.content}]
-        # Use only the last user message for classification to reduce tokens
+        # Prepare messages: system prompt + only the last user message
+        last_user = ""
         if messages:
             last = messages[-1]
-            role = (
-                "user" if last.get("message_type") == "user" else "assistant"
-            )
-            openai_messages.append(
-                {"role": role, "content": last.get("content")}
-            )
+            last_user = last.get("content")
 
+        base_messages = [{"role": "system", "content": prompt.content}]
+        if last_user:
+            base_messages.append({"role": "user", "content": last_user})
+
+        # Ensemble classification: run 3 independent low-temperature calls and majority-vote
+        votes: List[Dict[str, Any]] = []
+        raw_snippets: List[str] = []
         try:
-            response = await self.provider.create_completion(
-                openai_messages, temperature=0.0, max_tokens=200
-            )
-        except Exception:
-            logger.exception("AI provider classification failed")
-            raise
+            await self._ensure_provider()
+            for _ in range(3):
+                provider_resp = await self.provider.create_completion(
+                    base_messages, temperature=0.0, max_tokens=200
+                )
+                raw_content = (
+                    provider_resp.content
+                    if isinstance(provider_resp, ProviderResponse)
+                    else ""
+                )
+                raw_snippets.append(raw_content[:200])
 
-        try:
-            raw_content = response.choices[0].message.content
-        except Exception:
-            raw_content = ""
-
-        logger.info(
-            "AI classification received", extra={"snippet": raw_content[:200]}
-        )
-
-        # Try parse JSON
-        try:
-            parsed = json.loads(raw_content)
-        except json.JSONDecodeError:
-            json_block = _extract_json_from_text(raw_content)
-            if json_block:
+                # Try parse JSON from provider response
+                parsed = None
                 try:
-                    parsed = json.loads(json_block)
+                    parsed = json.loads(raw_content)
                 except json.JSONDecodeError:
+                    json_block = extract_json_from_text(raw_content)
+                    if json_block:
+                        try:
+                            parsed = json.loads(json_block)
+                        except json.JSONDecodeError:
+                            parsed = None
+
+                if not parsed:
                     parsed = {
                         "intent": "unknown",
                         "slots": None,
                         "confidence": 0.0,
                         "raw": {"text": raw_content},
                     }
-            else:
-                parsed = {
-                    "intent": "unknown",
-                    "slots": None,
-                    "confidence": 0.0,
-                    "raw": {"text": raw_content},
-                }
 
-        # Normalize output
-        parsed.setdefault("intent", "unknown")
-        parsed.setdefault("slots", None)
-        parsed.setdefault("confidence", 0.0)
-        parsed.setdefault("raw", {"text": raw_content})
+                # Normalize
+                parsed.setdefault("intent", "unknown")
+                parsed.setdefault("slots", None)
+                parsed.setdefault("confidence", 0.0)
+                parsed.setdefault("raw", {"text": raw_content})
+
+                votes.append(parsed)
+        except Exception:
+            logger.exception("AI provider classification failed")
+            raise
+
+        logger.info(
+            "AI classification received", extra={"snippets": raw_snippets}
+        )
+
+        # Aggregate votes by intent
+        intent_counts: Dict[str, int] = {}
+        for v in votes:
+            intent_counts[v.get("intent")] = (
+                intent_counts.get(v.get("intent"), 0) + 1
+            )
+
+        # Pick majority intent
+        majority_intent = max(intent_counts.items(), key=lambda x: x[1])[0]
+
+        # Choose the vote with majority intent that has highest confidence
+        candidates = [v for v in votes if v.get("intent") == majority_intent]
+        best = max(candidates, key=lambda x: x.get("confidence") or 0)
+
+        parsed = best
 
         return parsed
 
@@ -157,6 +183,7 @@ class AIService:
 
         # Perform the API request via provider
         try:
+            await self._ensure_provider()
             response = await self.provider.create_completion(
                 openai_messages, temperature=TEMPERATURE, max_tokens=MAX_TOKENS
             )
@@ -164,24 +191,31 @@ class AIService:
             logger.exception("AI provider request failed")
             raise
 
-        # log safe snippet of response
-        try:
-            raw_content = response.choices[0].message.content
-        except Exception:
-            raw_content = ""
+        # Provider returns ProviderResponse with extracted `content` and `raw`
+        if isinstance(response, ProviderResponse):
+            response_content = response.content
+            raw = response.raw
+        else:
+            # backward compatibility: try to treat response as raw object
+            raw = response
+            try:
+                response_content = raw.choices[0].message.content
+            except Exception:
+                response_content = ""
+
         logger.info(
-            "AI response received", extra={"snippet": raw_content[:200]}
+            "AI response received",
+            extra={"snippet": (response_content or "")[:200]},
         )
 
-        if response.choices and response.choices[0].message:
-            response_content = response.choices[0].message.content
+        if response_content:
 
             # Try to parse direct JSON first
             try:
                 parsed = json.loads(response_content)
             except json.JSONDecodeError:
                 # Try to extract JSON block from mixed text
-                json_block = _extract_json_from_text(response_content)
+                json_block = extract_json_from_text(response_content)
                 if json_block:
                     try:
                         parsed = json.loads(json_block)

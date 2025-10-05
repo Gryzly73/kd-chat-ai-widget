@@ -24,3 +24,6 @@ yandexcloud==0.360.0
 openai==1.108.1
 
 aiomysql==0.2.0
+
+pymorphy3==2.0.4
+pymorphy3-dicts-ru==2.4.417150.4580142

@@ -33,7 +33,9 @@ const typeWriter = keyframes`
 const MessagesContainer = styled.div`
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden; /* prevent horizontal scroll of parent when children scroll internally */
   padding: ${(props) => props.theme.spacing.lg};
+  margin-bottom: ${(props) => props.theme.spacing.lg};
   background: ${(props) => props.theme.colors.backgroundLight};
   scroll-behavior: smooth;
   position: relative;
@@ -58,10 +60,16 @@ const MessagesContent = styled.div`
 `;
 
 const MessageWrapper = styled.div`
-  display: flex;
+  display: grid;
   margin-bottom: ${(props) => props.theme.spacing.md};
+  align-items: start;
+  column-gap: ${(props) => props.theme.spacing.sm};
 
-  ${(props) => props.$isUser && `justify-content: flex-end;`}
+  /* For user messages layout: [spacer][bubble][avatar]; for assistant: [avatar][bubble][spacer] */
+  grid-template-columns: ${(props) =>
+    props.$isUser
+      ? `1fr auto ${props.theme.components.avatar.sizes.md.width}`
+      : `${props.theme.components.avatar.sizes.md.width} auto 1fr`};
 
   /* animate only the last child to reduce layout thrashing */
   &:last-child {
@@ -75,7 +83,16 @@ const MessageWrapper = styled.div`
 const MessageBubble = styled.div`
   ${messageBubbleBase}
   transition: ${(props) => props.theme.transitions.fast};
-  width: 100%;
+  /* Allow bubble to shrink to content width; limit maximum width to avoid overflow */
+  display: inline-block;
+  width: auto;
+  max-width: calc(
+    100% -
+      (
+        ${(props) => props.theme.components.avatar.sizes.md.width} +
+          ${(props) => props.theme.spacing.sm}
+      )
+  );
 
   ${(props) =>
     props.$isUser
@@ -84,7 +101,7 @@ const MessageBubble = styled.div`
         color: ${props.theme.colors.text};
         border: 1px solid ${props.theme.colors.brand.beige};
         border-bottom-right-radius: ${props.theme.borderRadius.xs};
-        margin-left: auto; /* ensure user bubbles stay pinned to the right */
+        /* pinned to the right via parent flex alignment */
         box-shadow: ${props.theme.shadows.xs};
       `
       : `
@@ -136,8 +153,21 @@ const MessageBubble = styled.div`
 `;
 
 const MessageContentWrapper = styled.div`
-  flex-shrink: 1;
   min-width: 0;
+  ${(props) =>
+    props.$isUser
+      ? `
+        display: flex;
+        flex-direction: column; /* stack bubble and time vertically */
+        align-items: flex-end; /* align user items to the right */
+        flex: 0 0 auto; /* don't grow, shrink to content */
+      `
+      : `
+        display: flex;
+        flex-direction: column; /* stack bubble and time vertically */
+        align-items: flex-start; /* align assistant items to the left */
+        flex: 1 1 auto; /* assistant messages fill remaining space */
+      `}
 `;
 
 const MessageTime = styled.div`
@@ -157,11 +187,19 @@ const Avatar = styled.div`
     props.$isUser
       ? `
         margin-right: 0;
-        margin-left: ${props.theme.spacing.sm};
+        margin-left: 0; /* rely on MessageWrapper column-gap for spacing */
       `
       : `
-        margin-right: ${props.theme.spacing.sm};
+        margin-right: 0; /* rely on MessageWrapper column-gap for spacing */
       `}
+
+  ${(props) =>
+    props.$hidden &&
+    `
+      visibility: hidden; /* keep layout space while hiding avatar */
+      opacity: 0;
+      pointer-events: none;
+    `}
 `;
 
 const EmptyState = styled.div`
@@ -185,6 +223,10 @@ const WelcomeMessage = styled.div`
 const ProductCardsRow = styled.div`
   display: flex;
   gap: ${(props) => props.theme.spacing.sm};
+  width: 100%;
+  max-width: 100%;
+  min-width: 0; /* allow flex children to shrink without overflowing parent */
+  box-sizing: border-box;
   overflow-x: auto;
   padding: ${(props) => props.theme.spacing.sm} 0;
   -webkit-overflow-scrolling: touch;
@@ -392,15 +434,47 @@ const MessageItem = React.memo(
       }
       return null;
     }, [message.navigation_info]);
-    return (
-      <MessageWrapper $isUser={message.type === "user"}>
-        {message.type !== "user" && showAvatar && (
-          <Avatar $isUser={false} aria-hidden="true">
-            <BotAvatarIcon />
-          </Avatar>
-        )}
+    const wrapperRef = React.useRef(null);
+    const contentRef = React.useRef(null);
 
-        <MessageContentWrapper>
+    React.useEffect(() => {
+      // Diagnostic logging in development to inspect layout issues
+      if (process.env.NODE_ENV !== "production") {
+        try {
+          const w = wrapperRef.current;
+          const c = contentRef.current;
+          if (w && c) {
+            const wr = w.getBoundingClientRect();
+            const cr = c.getBoundingClientRect();
+            console.debug("[MessageItem layout] id=", message.id, {
+              isUser: message.type === "user",
+              showAvatar,
+              wrapperWidth: Math.round(wr.width),
+              contentWidth: Math.round(cr.width),
+              contentLeft: Math.round(cr.left - wr.left),
+            });
+          }
+        } catch (err) {
+          // ignore
+        }
+      }
+    }, [message.id, message.type, showAvatar, message.content]);
+
+    return (
+      <MessageWrapper ref={wrapperRef} $isUser={message.type === "user"}>
+        {/* left slot: bot avatar for assistant, invisible spacer for user */}
+        <Avatar
+          $isUser={false}
+          $hidden={message.type === "user" ? true : !showAvatar}
+          aria-hidden="true"
+        >
+          {message.type !== "user" && showAvatar && <BotAvatarIcon />}
+        </Avatar>
+
+        <MessageContentWrapper
+          ref={contentRef}
+          $isUser={message.type === "user"}
+        >
           <MessageBubble
             $isUser={message.type === "user"}
             $isError={message.type === "error"}
@@ -413,6 +487,13 @@ const MessageItem = React.memo(
               {message.content}
             </ReactMarkdown>
           </MessageBubble>
+
+          {/* Render message time under the bubble */}
+          {showTime && (
+            <MessageTime $isUser={message.type === "user"}>
+              {formatTime(message.timestamp)}
+            </MessageTime>
+          )}
 
           {/* Render product cards if present */}
           {message.product_cards && Array.isArray(message.product_cards) && (
@@ -495,18 +576,17 @@ const MessageItem = React.memo(
             </NavigationLinks>
           )}
 
-          {showTime && (
-            <MessageTime $isUser={message.type === "user"}>
-              {formatTime(message.timestamp)}
-            </MessageTime>
-          )}
+          {/* time now rendered inside bubble */}
         </MessageContentWrapper>
 
-        {message.type === "user" && showAvatar && (
-          <Avatar $isUser={true} aria-hidden="true">
-            <UserAvatarIcon />
-          </Avatar>
-        )}
+        {/* right slot: user avatar for user messages, invisible spacer for assistant */}
+        <Avatar
+          $isUser={true}
+          $hidden={message.type !== "user" ? true : !showAvatar}
+          aria-hidden="true"
+        >
+          {message.type === "user" && showAvatar && <UserAvatarIcon />}
+        </Avatar>
       </MessageWrapper>
     );
   },
