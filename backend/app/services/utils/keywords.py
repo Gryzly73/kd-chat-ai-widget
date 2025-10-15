@@ -101,9 +101,69 @@ def filter_products_by_item_name(rows: list, item_name: Optional[str]) -> list:
         # Check that every stem from query_stems appears as substring in product name
         all_present = all(stem in prod_name_lower for stem in query_stems)
         if all_present:
-            logger.info(
-                f"FILTERED: Found stems {query_stems} in product name '{prod_name_lower}'"
-            )
             filtered.append(dict(r) if isinstance(r, dict) else r)
+
+    ### DEBUG ###
+    logger.debug(f"FILTERED[0]: {filtered[0] if filtered else None}")
+    ### DEBUG ###
+
+    return filtered
+
+
+def prepare_color(color: Optional[str]) -> Optional[list]:
+    """Prepare color string into normalized stems for matching."""
+    if not color:
+        return None
+
+    tokens = re.findall(r"[а-яa-z0-9]+", color.lower())
+    stems = []
+
+    for token in tokens:
+        parsed = morph.parse(token)
+        if not parsed:
+            continue
+        lemma = parsed[0].normal_form
+        if len(lemma) < 2:
+            continue
+
+        stem = _strip_suffix(lemma)
+
+        if len(stem) >= 2:
+            stems.append(stem)
+
+    return stems if stems else None
+
+
+def filter_products_by_color(rows: list, color: Optional[str]) -> list:
+    """Filter list of product rows by prepared color stems."""
+
+    if not color or not rows:
+        return rows
+
+    color_stems = prepare_color(color)
+    if not color_stems:
+        return rows
+
+    filtered = []
+
+    for r in rows:
+        try:
+            prod_color = (
+                r.get("color")
+                if isinstance(r, dict)
+                else getattr(r, "color", "")
+            )
+        except Exception:
+            prod_color = ""
+
+        prod_color_lower = str(prod_color).lower()
+
+        # Check that every stem from color_stems appears as substring in product color field
+        if all(stem in prod_color_lower for stem in color_stems):
+            filtered.append(dict(r) if isinstance(r, dict) else r)
+
+    ### DEBUG ###
+    logger.debug(f"FILTERED[0]: {filtered[0] if filtered else None}")
+    ### DEBUG ###
 
     return filtered

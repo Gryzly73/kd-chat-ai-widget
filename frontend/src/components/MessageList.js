@@ -523,7 +523,7 @@ const MessageItem = React.memo(
                       <ViewButton
                         onClick={() => {
                           if (card.product_url)
-                            window.open(card.product_url, "_blank");
+                            window.open(card.product_url, "_self");
                         }}
                         disabled={!card.product_url}
                       >
@@ -549,7 +549,7 @@ const MessageItem = React.memo(
                       <NavName>{name}</NavName>
                       <NavActionButton
                         onClick={() => {
-                          if (url) window.open(url, "_blank");
+                          if (url) window.open(url, "_self");
                           else if (onSendMessage)
                             onSendMessage(`/go ${item.name || name}`);
                         }}

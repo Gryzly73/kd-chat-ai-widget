@@ -6,8 +6,6 @@ import asyncio
 import json
 from typing import Any, AsyncGenerator, Callable, Dict, List, Optional
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.ai_response import AIResponse
@@ -22,6 +20,7 @@ from app.services.product_service import ProductService
 from app.services.product_service import (
     product_service as default_product_service,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 
@@ -95,6 +94,8 @@ class AIRequestHandler:
         # Propagate short item name extracted by classifier if present
         if slots.get("item_name"):
             products_query["item_name"] = slots.get("item_name")
+        if slots.get("color"):
+            products_query["color"] = slots.get("color")
         if slots.get("price_min") is not None:
             products_query["price_min"] = slots.get("price_min")
         if slots.get("price_max") is not None:
@@ -103,7 +104,7 @@ class AIRequestHandler:
             products_query["limit"] = slots.get("limit")
 
         return {
-            "text": f"Ниже результат поиска '{slots.get('keywords') or ''}'".strip(),
+            "text": "Ниже представлен результат поиска.",
             "products_query": products_query,
             "navigation": None,
             "product_cards": None,
@@ -148,13 +149,20 @@ class AIRequestHandler:
                 )
                 nav_resp = None
 
-            if nav_resp and isinstance(nav_resp, dict):
-                nav = nav_resp.get("navigation") or nav_resp
+            if nav_resp:
+                # Normalize response and prefer LLM-provided text when available
+                ai_text, _, nav_from_ai, _ = _normalize_full_response(nav_resp)
+                nav = nav_from_ai
+                if not nav and isinstance(nav_resp, dict):
+                    nav = nav_resp.get("navigation") or nav_resp
+
                 if isinstance(nav, dict) and (
                     nav.get("url") or nav.get("name")
                 ):
+                    ### ToDo: analyze the necessity of adding the "text" field with a short answer from the model
                     full_response = {
-                        "text": f"Ниже результат поиска по запросу.",
+                        "text": ai_text
+                        or f"Ниже представлена ссылка на раздел сайта.",
                         "products_query": None,
                         "navigation": {
                             "name": nav.get("name"),
@@ -164,14 +172,50 @@ class AIRequestHandler:
                     }
 
         if not full_response:
-            nav = {
-                "name": slots.get("name") or slots.get("category"),
-                "url": slots.get("url"),
-            }
+            # Fallback: ask LLM to produce a short clarification question
+            # Try to reuse the last user message as context for clarification
+            last_user_content = ""
+            if self.messages_for_ai:
+                last_msg = self.messages_for_ai[-1]
+                if (
+                    isinstance(last_msg, dict)
+                    and last_msg.get("message_type") == "user"
+                ):
+                    last_user_content = last_msg.get("content", "")
+
+            try:
+                user_context = last_user_content or (
+                    "Возможно, пользователь хочет перейти в раздел сайта, но не уточнил, в какой."
+                )
+
+                clarify_msgs = [
+                    {
+                        "role": "system",
+                        "content": self.prompts.clarify_prompt.content,
+                    },
+                    {"role": "user", "content": user_context},
+                ]
+
+                clar_resp = await self.ai_service.generate_response(
+                    clarify_msgs, self.prompts.clarify_prompt
+                )
+
+                ai_text, _, _, _ = _normalize_full_response(clar_resp)
+                if not ai_text or not ai_text.strip():
+                    raise ValueError("empty clarification from model")
+
+                text = ai_text.strip()
+
+            except Exception:
+                logger.exception(
+                    "Clarification generation failed, using simple fallback"
+                )
+                text = "Куда Вы хотите перейти? Уточните, пожалуйста: каталог, контакты или другой раздел сайта."
+
             full_response = {
-                "text": f"Ниже результат поиска по запросу.",
+                "text": text,
                 "products_query": None,
-                "navigation": nav,
+                "navigation": None,
                 "product_cards": None,
             }
 
@@ -344,6 +388,14 @@ class AIRequestHandler:
                                 else None
                             ),
                         }
+                        # Preserve color filter in fallback if originally requested
+                        if (
+                            isinstance(products_query, dict)
+                            and products_query.get("color") is not None
+                        ):
+                            fallback_params["color"] = products_query.get(
+                                "color"
+                            )
                         product_cards = (
                             await self.product_service.search_products(
                                 mysql_db, fallback_params
@@ -381,12 +433,29 @@ async def generate_and_persist_ai(
     )
 
     # Pydantic model live import to validate classifier result
-    from pydantic import ValidationError as PydanticValidationError
-
     from app.schemas.ai_response import ClassifierResponse
+    from pydantic import ValidationError as PydanticValidationError
 
     try:
         class_res = ClassifierResponse(**classifier_result)
+        # Log classifier result for observability
+        try:
+            logger.info(
+                "Classifier result",
+                extra={
+                    "classifier_result": (
+                        class_res.model_dump()
+                        if hasattr(class_res, "model_dump")
+                        else class_res.dict()
+                    )
+                },
+            )
+        except Exception:
+            # best-effort logging, do not fail flow
+            logger.info(
+                "Classifier result (fallback)",
+                extra={"raw": classifier_result},
+            )
     except PydanticValidationError:
         # If classification failed to produce expected schema, fall back to direct generation
         logger.warning(
@@ -432,6 +501,20 @@ async def generate_and_persist_ai(
     ai_text_response, products_query, navigation_info, product_cards = (
         _normalize_full_response(full_response)
     )
+
+    # Log model answer for observability
+    try:
+        logger.info(
+            "Model answer generated",
+            extra={
+                "text_snippet": (ai_text_response or "")[:400],
+                "products_query": products_query,
+                "navigation_info": navigation_info,
+            },
+        )
+    except Exception:
+        # avoid breaking the flow if logging fails
+        logger.info("Model answer generated (fallback)")
 
     if not ai_text_response:
         raise RuntimeError("AI response generation failed or returned no text")

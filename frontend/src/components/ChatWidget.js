@@ -35,7 +35,18 @@ const ChatWidget = ({
   onError,
   autoRetry = true,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const OPEN_STATE_KEY = `chat_widget_open_${providedSessionId || "default"}`;
+
+  const [isOpen, setIsOpen] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(OPEN_STATE_KEY);
+      if (raw === null) return false;
+      return raw === "true";
+    } catch (err) {
+      console.warn("Failed to read open state from storage", err);
+      return false;
+    }
+  });
   const [sessionId] = useState(providedSessionId);
   const STORAGE_KEY = `chat_widget_messages_${providedSessionId || "default"}`;
 
@@ -428,6 +439,15 @@ const ChatWidget = ({
       sendUserActivity();
     }
   }, [isOpen, sendUserActivity]);
+
+  // Persist open/closed state to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(OPEN_STATE_KEY, isOpen ? "true" : "false");
+    } catch (err) {
+      console.warn("Failed to persist open state to storage", err);
+    }
+  }, [isOpen, OPEN_STATE_KEY]);
 
   return (
     <WidgetContainer>

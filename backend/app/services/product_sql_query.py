@@ -17,11 +17,13 @@ class ProductSQLQueryBuilder:
     def build_base(self) -> None:
         self.sql_parts = [
             "SELECT c.id, c.name, c.url, c.short, c.price, ctg.name AS category, "
-            "gal_first.image_small AS image_url_small "
+            "gal_first.image_small AS image_url_small, COALESCE(prop_item.name, prop_color.value) AS color "
             "FROM catalog c "
             "LEFT JOIN category ctg ON c.category_id = ctg.id "
             "LEFT JOIN (SELECT ids, SUBSTRING_INDEX(GROUP_CONCAT(gal.image_small ORDER BY gal.id ASC SEPARATOR '||'), '||', 1) AS image_small "
             "FROM gallery gal WHERE gal.show = 1 GROUP BY ids) gal_first ON gal_first.ids = c.id "
+            "LEFT JOIN catalog_property_value prop_color ON prop_color.catalog_id = c.id AND prop_color.property_id = 4 "
+            "LEFT JOIN catalog_property_item prop_item ON prop_item.id = prop_color.value_id "
             "WHERE 1=1",
         ]
 

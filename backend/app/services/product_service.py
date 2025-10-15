@@ -11,7 +11,10 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.chat import ProductCard
 from app.services.product_sql_query import ProductSQLQueryBuilder
-from app.services.utils.keywords import filter_products_by_item_name
+from app.services.utils.keywords import (
+    filter_products_by_color,
+    filter_products_by_item_name,
+)
 from app.services.utils.url_utils import build_asset_url, is_external_url
 
 logger = get_logger(__name__)
@@ -60,6 +63,9 @@ class ProductService:
         try:
             result = await db.execute(text(sql_query), builder.params)
             rows = result.mappings().all()
+            ### DEBUG ###
+            logger.debug(f"SQL query result[0]: {rows[0] if rows else None}")
+            ### DEBUG ###
         except Exception as e:
             logger.warning(
                 "Primary MySQL query failed, attempting fallback search",
@@ -95,6 +101,11 @@ class ProductService:
         if item_name:
             rows = filter_products_by_item_name(rows, item_name)
 
+        # Optional verification/filter by color (post-filter for safety)
+        color = query_params.get("color")
+        if color:
+            rows = filter_products_by_color(rows, color)
+
         products: List[ProductCard] = []
         for row in rows:
             products.append(
@@ -105,6 +116,7 @@ class ProductService:
                         row.get("image_url_small")
                     ),
                     price=float(row["price"]),
+                    color=(row.get("color") if row.get("color") else None),
                     product_url=self._product_url_handler(row.get("url")),
                     category=(
                         row.get("category") if row.get("category") else None
@@ -115,6 +127,9 @@ class ProductService:
         logger.info(
             f"Found {len(products)} products for query: {query_params}"
         )
+        ### DEBUG ###
+        logger.debug(f"Products[0]: {products[0] if products else None}")
+        ### DEBUG ###
         return products
 
 

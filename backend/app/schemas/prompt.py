@@ -27,3 +27,7 @@ class PromptFile(BaseModel):
     site_map_prompt: Prompt = Field(
         ..., description="Site map polishing prompt"
     )
+    clarify_prompt: Prompt = Field(
+        ...,
+        description="Clarification prompt for generating short user questions",
+    )

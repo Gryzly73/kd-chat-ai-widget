@@ -51,6 +51,7 @@ class ProductCard(BaseModel):
     currency: str = Field(
         default="RUB", description="Currency of the product price"
     )
+    color: Optional[str] = Field(None, description="Product color")
     product_url: Optional[str] = Field(
         None, description="URL to the product page"
     )
