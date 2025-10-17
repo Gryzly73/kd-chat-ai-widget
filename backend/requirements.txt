@@ -13,11 +13,12 @@ httpx==0.28.1
 aiofiles==24.1.0
 python-dotenv==1.1.1
 structlog==25.4.0
-uvloop==0.21.0
+# uvloop==0.21.0  # Not supported on Windows
 pytest==8.4.2
 pytest-asyncio==1.2.0
 pytest-cov==6.0.0
 pytest-xdist==3.6.0
+pytest-mock==3.12.0
 faker==34.0.0
 
 yandexcloud==0.360.0

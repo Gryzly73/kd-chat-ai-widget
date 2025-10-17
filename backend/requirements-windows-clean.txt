@@ -1,0 +1,27 @@
+# Создать файл requirements-windows-clean.txt:
+fastapi==0.116.2
+uvicorn[standard]==0.36.0
+websockets==15.0.1
+sqlalchemy==2.0.43
+asyncpg==0.30.0
+alembic==1.16.5
+pydantic==2.11.9
+pydantic-settings==2.10.1
+python-multipart==0.0.20
+python-jose[cryptography]==3.5.0
+passlib[bcrypt]==1.7.4
+httpx==0.28.1
+aiofiles==24.1.0
+python-dotenv==1.1.1
+structlog==25.4.0
+pytest==8.4.2
+pytest-asyncio==1.2.0
+pytest-cov==6.0.0
+pytest-xdist==3.6.0
+pytest-mock==3.12.0
+faker==34.0.0
+yandexcloud==0.360.0
+openai==1.108.1
+aiomysql==0.2.0
+pymorphy3==2.0.4
+pymorphy3-dicts-ru==2.4.417150.4580142
