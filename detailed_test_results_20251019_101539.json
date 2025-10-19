@@ -1,0 +1,230 @@
+{
+  "metadata": {
+    "timestamp": "2025-10-19T10:15:39.627589",
+    "ai_provider": "yandex",
+    "model": "yandexgpt-lite",
+    "total_queries": 12
+  },
+  "statistics": {
+    "total": 12,
+    "successful": 12,
+    "failed": 0,
+    "intents": {
+      "search_products": 8,
+      "navigate": 1,
+      "text_only": 3
+    },
+    "avg_confidence": 0.8916666666666667,
+    "avg_duration": 3.7033389166666653,
+    "min_confidence": 0.8,
+    "max_confidence": 0.9,
+    "min_duration": 1.659644,
+    "max_duration": 7.813368
+  },
+  "results": [
+    {
+      "index": 1,
+      "query": "носок",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "носок",
+        "category": "одежда"
+      },
+      "slots_count": 2,
+      "duration": 7.813368,
+      "error": null,
+      "timestamp": "2025-10-19T10:14:55.161173",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 2,
+      "query": "необычный носок",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "носок"
+      },
+      "slots_count": 1,
+      "duration": 2.470446,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:02.975039",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 3,
+      "query": "теплые носки с рисунком",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "носки",
+        "category": "одежда",
+        "color": null,
+        "size": null,
+        "price_min": null,
+        "price_max": null,
+        "brand": null
+      },
+      "slots_count": 7,
+      "duration": 7.09155,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:05.445959",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 4,
+      "query": "подбери товары для помещения",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "товары для помещения",
+        "category": null,
+        "brand": null,
+        "color": null,
+        "size": null,
+        "price_min": null,
+        "price_max": null
+      },
+      "slots_count": 7,
+      "duration": 7.201151,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:12.538769",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 5,
+      "query": "Мне нужна посуда для ужина",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "посуда",
+        "category": "посуда"
+      },
+      "slots_count": 2,
+      "duration": 2.582416,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:19.740369",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 6,
+      "query": "Покажи что-нибудь для кухни",
+      "success": true,
+      "intent": "navigate",
+      "confidence": 0.9,
+      "slots": {
+        "section": "кухня"
+      },
+      "slots_count": 1,
+      "duration": 2.285181,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:22.324437",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 7,
+      "query": "Большая сковорода",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "сковорода",
+        "category": "кухонная утварь"
+      },
+      "slots_count": 2,
+      "duration": 2.656977,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:24.610815",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 8,
+      "query": "белую постель",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "постель",
+        "color": "белый",
+        "category": "текстиль"
+      },
+      "slots_count": 3,
+      "duration": 4.014243,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:27.268176",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 9,
+      "query": "плет",
+      "success": true,
+      "intent": "text_only",
+      "confidence": 0.9,
+      "slots": null,
+      "slots_count": 0,
+      "duration": 1.659644,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:31.282900",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 10,
+      "query": "плеттт",
+      "success": true,
+      "intent": "text_only",
+      "confidence": 0.8,
+      "slots": null,
+      "slots_count": 0,
+      "duration": 1.764557,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:32.944189",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 11,
+      "query": "фужеры или бокалы",
+      "success": true,
+      "intent": "search_products",
+      "confidence": 0.9,
+      "slots": {
+        "keywords": "фужеры или бокалы",
+        "category": "посуда"
+      },
+      "slots_count": 2,
+      "duration": 2.655528,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:34.709576",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    },
+    {
+      "index": 12,
+      "query": "Что ещё докупить к этому набору?",
+      "success": true,
+      "intent": "text_only",
+      "confidence": 0.9,
+      "slots": null,
+      "slots_count": 0,
+      "duration": 2.245006,
+      "error": null,
+      "timestamp": "2025-10-19T10:15:37.366005",
+      "ai_provider": "yandex",
+      "model": "yandexgpt-lite"
+    }
+  ]
+}
