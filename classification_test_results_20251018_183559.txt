@@ -1,0 +1,435 @@
+
+================================================================================
+[18:35:59] COMPREHENSIVE QUERY CLASSIFICATION TEST
+================================================================================
+
+[QUERY] Query  1: 'Найди красные кроссовки до 5000 рублей'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  2: 'Хочу купить телефон Samsung Galaxy'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  3: 'Покажи ноутбуки Dell с видеокартой RTX'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  4: 'Ищу платье для свадьбы размер M'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  5: 'Найди товары со скидкой 50%'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  6: 'Покажи кроссовки Nike размер 42'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  7: 'Хочу купить iPhone 15 Pro Max'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  8: 'Найди белые кроссовки Adidas'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query  9: 'Покажи раздел обувь'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 10: 'Перейди в категорию электроника'
+------------------------------------------------------------
+[RESULT] Intent: navigate
+[CONFIDENCE] Confidence: 0.85
+[SLOTS] Extracted slots:
+   - section: обувь
+   - category: каталог
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 11: 'Открой каталог одежды'
+------------------------------------------------------------
+[RESULT] Intent: navigate
+[CONFIDENCE] Confidence: 0.85
+[SLOTS] Extracted slots:
+   - section: обувь
+   - category: каталог
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 12: 'Покажи все разделы'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 13: 'Навигация по сайту'
+------------------------------------------------------------
+[RESULT] Intent: unknown
+[CONFIDENCE] Confidence: 0.0
+[SLOTS] No slots extracted
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 14: 'Какие есть категории товаров?'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 15: 'Сколько стоит доставка?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 16: 'Какие способы оплаты?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 17: 'Как оформить заказ?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 18: 'Как вернуть товар?'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 19: 'Помоги с выбором'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 20: 'Что такое гарантия?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 21: 'Как связаться с поддержкой?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 22: 'Какие акции сейчас?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 23: 'Покажи акции на обувь'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 24: 'Найди дешевые телефоны'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 25: 'Хочу купить что-то для дома'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 26: 'Помоги выбрать подарок'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 27: 'Покажи популярные товары'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 28: 'Найди товары в рассрочку'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 29: 'Привет'
+------------------------------------------------------------
+[RESULT] Intent: greeting
+[CONFIDENCE] Confidence: 0.7
+[SLOTS] No slots extracted
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 30: 'Спасибо'
+------------------------------------------------------------
+[RESULT] Intent: greeting
+[CONFIDENCE] Confidence: 0.7
+[SLOTS] No slots extracted
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 31: 'Пока'
+------------------------------------------------------------
+[RESULT] Intent: greeting
+[CONFIDENCE] Confidence: 0.7
+[SLOTS] No slots extracted
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 32: 'Что это?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 33: 'Не понимаю'
+------------------------------------------------------------
+[RESULT] Intent: unknown
+[CONFIDENCE] Confidence: 0.0
+[SLOTS] No slots extracted
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 34: 'Помогите'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 35: 'Find red sneakers under 5000 rubles'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 36: 'Show me electronics section'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 37: 'How much is shipping?'
+------------------------------------------------------------
+[RESULT] Intent: get_info
+[CONFIDENCE] Confidence: 0.8
+[SLOTS] Extracted slots:
+   - topic: доставка
+   - question_type: price
+[OK] Classification successful!
+------------------------------------------------------------
+
+[QUERY] Query 38: 'I want to buy iPhone'
+------------------------------------------------------------
+[RESULT] Intent: search_products
+[CONFIDENCE] Confidence: 0.9
+[SLOTS] Extracted slots:
+   - keywords: товар
+   - category: обувь
+   - price_max: 5000
+   - brand: Nike
+[OK] Classification successful!
+------------------------------------------------------------
+
+[STATS] FINAL STATISTICS:
+   Total queries: 38
+   Successful: 38
+   Failed: 0
+   Success rate: 100.0%
+   Average confidence: 0.80
+
+[INTENTS] Intent distribution:
+   - search_products: 19 (50.0%)
+   - navigate: 2 (5.3%)
+   - unknown: 2 (5.3%)
+   - get_info: 12 (31.6%)
+   - greeting: 3 (7.9%)
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Start time: 2025-10-18 18:35:59
+End time: 2025-10-18 18:35:59
+Duration: 0:00:00.116591
+Results saved to: classification_test_results_20251018_183559.txt
+================================================================================

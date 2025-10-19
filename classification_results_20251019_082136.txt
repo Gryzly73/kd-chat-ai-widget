@@ -1,0 +1,34 @@
+
+================================================================================
+[08:21:38] COMPREHENSIVE QUERY CLASSIFICATION TEST (REAL LLM)
+================================================================================
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+[ERROR] Error: Unsupported AI provider: test
+
+[STATS] FINAL STATISTICS:
+   Total queries: 12
+   Successful: 0
+   Failed: 12
+   Success rate: 0.0%
+   Average confidence: 0.00
+
+[INTENTS] Intent distribution:
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Start time: 2025-10-19 08:21:38
+End time: 2025-10-19 08:21:38
+Duration: 0:00:00.031930
+Results saved to: classification_results_20251019_082136.txt
+================================================================================
