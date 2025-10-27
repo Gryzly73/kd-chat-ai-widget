@@ -17,6 +17,9 @@ import {
   buttonSize,
 } from "../styles/mixins";
 import ScrollToBottomButton from "./ScrollToBottomButton";
+import { getApiUrl } from "../config/config";
+import MicIcon from "./MicIcon";
+import { useTheme } from "styled-components";
 
 const InputContainer = styled.div`
   padding: ${(props) => props.theme.spacing.lg};
@@ -27,7 +30,7 @@ const InputContainer = styled.div`
 const InputWrapper = styled.div`
   display: flex;
   position: relative;
-  align-items: flex-end;
+  align-items: center;
   gap: ${(props) => props.theme.spacing.sm};
   background: ${(props) => props.theme.colors.background};
   border-radius: ${(props) => props.theme.borderRadius.xxl};
@@ -49,7 +52,7 @@ const TextArea = styled.textarea`
   resize: none;
   max-height: ${(props) => props.theme.components.chat.inputMaxHeight};
   min-height: ${(props) => props.theme.components.chat.inputMinHeight};
-  padding: ${(props) => props.theme.spacing.xs} 0;
+  padding: ${(props) => props.theme.spacing.md} 0;
   ${customScrollbar}
 `;
 
@@ -66,12 +69,46 @@ const SendButton = styled.button`
   }
 `;
 
+const MicButton = styled.button`
+  ${circularButton}
+  ${buttonSize("md")}
+  ${focusStyles}
+  background: ${(props) =>
+    props.$isRecording
+      ? props.theme.colors.error
+      : props.theme.colors.background};
+  color: ${(props) =>
+    props.$isRecording
+      ? props.theme.colors.textLight
+      : props.theme.colors.text};
+  ${hoverEffect}
+  transition: all 0.2s ease;
+
+  &:hover {
+    background: ${(props) =>
+      props.$isRecording
+        ? props.theme.colors.error
+        : props.theme.colors.background};
+
+    border: 2px solid ${(props) => props.theme.colors.primary};
+    box-shadow: ${(props) => props.theme.shadows.sm};
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
 const CharCounter = styled.div`
   position: absolute;
+  /* place the counter inside the input wrapper: above the bottom edge but within the rounded container */
   bottom: ${(props) => props.theme.spacing.xs};
-  right: 50px;
+  left: ${(props) => props.theme.spacing.md};
   font-size: ${(props) => props.theme.fontSizes.xs};
   color: ${(props) => props.theme.colors.textMuted};
+  background: transparent;
+  padding: 0 ${(props) => props.theme.spacing.xs};
 
   ${(props) =>
     props.$isNearLimit &&
@@ -87,6 +124,12 @@ const MessageInput = React.memo(({ onSendMessage, disabled = false }) => {
   const [message, setMessage] = useState("");
   const textAreaRef = useRef(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+
+  // Audio recording states
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
 
   const isMessagesAtBottom = () => {
     const messagesEl = document.querySelector('[role="log"]');
@@ -116,6 +159,22 @@ const MessageInput = React.memo(({ onSendMessage, disabled = false }) => {
         textAreaRef.current.scrollHeight + "px";
     }
   }, [message]);
+
+  // Cleanup effect for audio recording: stop recorder only if it is still recording
+  useEffect(() => {
+    return () => {
+      try {
+        const recorder = mediaRecorderRef.current;
+        if (recorder && recorder.state === "recording") {
+          recorder.stop();
+        }
+      } catch (err) {
+        // Best-effort cleanup; don't throw from cleanup
+        // eslint-disable-next-line no-console
+        console.warn("Error during media recorder cleanup:", err);
+      }
+    };
+  }, []);
 
   // Memoize handlers to prevent recreation on each render
   const handleSubmit = useCallback(
@@ -153,6 +212,90 @@ const MessageInput = React.memo(({ onSendMessage, disabled = false }) => {
     }
   }, []);
 
+  // Audio recording functions
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, {
+          type: "audio/wav",
+        });
+        await transcribeAudio(audioBlob);
+
+        // Stop all tracks to release microphone
+        stream.getTracks().forEach((track) => track.stop());
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+    } catch (error) {
+      console.error("Error starting recording:", error);
+      alert("Не удалось получить доступ к микрофону");
+    }
+  }, []);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  }, [isRecording]);
+
+  const transcribeAudio = useCallback(async (audioBlob) => {
+    setIsTranscribing(true);
+    try {
+      const formData = new FormData();
+      formData.append("audio", audioBlob, "recording.wav");
+
+      const transcribeUrl = getApiUrl("/transcribe");
+      const response = await fetch(transcribeUrl, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        const transcribedText = result.text || "";
+
+        // Add transcribed text to current message
+        setMessage((prev) => {
+          const newText = prev
+            ? `${prev} ${transcribedText}`
+            : transcribedText;
+          return newText.length <= 500 ? newText : prev; // Respect character limit
+        });
+      } else {
+        console.error("Transcription failed:", response.statusText);
+        alert("Ошибка при распознавании речи");
+      }
+    } catch (error) {
+      console.error("Error transcribing audio:", error);
+      alert("Ошибка при отправке аудио на сервер");
+    } finally {
+      setIsTranscribing(false);
+    }
+  }, []);
+
+  const handleMicClick = useCallback(() => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  }, [isRecording, startRecording, stopRecording]);
+
   // Memoize computed values to prevent unnecessary recalculations
   const canSend = useMemo(
     () => message.trim() && !disabled && message.length <= 500, // TODO: use theme.components.input.maxLength,
@@ -183,6 +326,22 @@ const MessageInput = React.memo(({ onSendMessage, disabled = false }) => {
               {message.length}/500
             </CharCounter>
           )}
+
+          <MicButton
+            type="button"
+            onClick={handleMicClick}
+            disabled={disabled || isTranscribing}
+            $isRecording={isRecording}
+            aria-label={isRecording ? "Остановить запись" : "Начать запись"}
+          >
+            {isTranscribing ? (
+              "⏳"
+            ) : isRecording ? (
+              "⏹"
+            ) : (
+              <MicIcon fillColor={useTheme().colors.primary} />
+            )}
+          </MicButton>
 
           <SendButton
             type="submit"

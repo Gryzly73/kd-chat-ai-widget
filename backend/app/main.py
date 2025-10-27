@@ -4,16 +4,16 @@ Main FastAPI application for Chat AI Widget Backend
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-
 from app.api.v1.chat import router as chat_router_v1
 from app.api.v1.health import router as health_router_v1
+from app.api.v1.speech import router as speech_router_v1
 from app.api.v1.ws import router as ws_router_v1
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.database.connection import close_db, init_db
 from app.database.mysql_connection import close_mysql_db, init_mysql_db
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 # Configure logging
 configure_logging()
@@ -72,6 +72,7 @@ app.add_middleware(
 # Include API routers
 app.include_router(chat_router_v1, prefix=f"/api/v1")
 app.include_router(ws_router_v1, prefix=f"/api/v1")
+app.include_router(speech_router_v1, prefix=f"/api/v1")
 app.include_router(health_router_v1, prefix=f"/api/v1")
 
 

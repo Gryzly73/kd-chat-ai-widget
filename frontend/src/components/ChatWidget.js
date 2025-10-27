@@ -12,6 +12,7 @@ import ChatWindow from "./ChatWindow";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { useErrorHandler } from "../hooks/useErrorHandler";
 import { useUserActivityTracking } from "../hooks/useEventListeners";
+import { getApiUrl } from "../config/config";
 
 const WidgetContainer = styled.div`
   position: fixed;
@@ -68,9 +69,22 @@ const ChatWidget = ({
     }
   });
   const [isTyping, setIsTyping] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(
+        `chat_widget_tts_${providedSessionId || "default"}`
+      );
+      return raw === "true";
+    } catch (err) {
+      console.warn("Failed to read TTS state from storage", err);
+      return false;
+    }
+  });
 
   const messagesEndRef = useRef(null);
   const aiTypingTimeoutRef = useRef(null);
+  const currentAudioRef = useRef(null);
+  const currentAudioUrlRef = useRef(null);
   const TYPING_TIMEOUT = 30000;
 
   // Initialize error handler
@@ -114,6 +128,40 @@ const ChatWidget = ({
     if (aiTypingTimeoutRef.current) {
       clearTimeout(aiTypingTimeoutRef.current);
       aiTypingTimeoutRef.current = null;
+    }
+  }, []);
+
+  const stopAudioPlayback = useCallback(() => {
+    try {
+      if (currentAudioRef.current) {
+        try {
+          currentAudioRef.current.pause();
+        } catch (err) {
+          // ignore individual pause error
+        }
+        try {
+          currentAudioRef.current.currentTime = 0;
+        } catch (err) {
+          // ignore
+        }
+        try {
+          currentAudioRef.current.src = "";
+        } catch (err) {
+          // ignore
+        }
+        currentAudioRef.current = null;
+      }
+
+      if (currentAudioUrlRef.current) {
+        try {
+          URL.revokeObjectURL(currentAudioUrlRef.current);
+        } catch (err) {
+          // ignore
+        }
+        currentAudioUrlRef.current = null;
+      }
+    } catch (err) {
+      console.warn("Failed to stop audio playback", err);
     }
   }, []);
 
@@ -172,6 +220,75 @@ const ChatWidget = ({
     [handleError, clearTypingTimeout]
   );
 
+  const playTTSAudio = useCallback(
+    async (text) => {
+      if (!ttsEnabled || !text.trim()) return;
+
+      try {
+        // Stop any currently playing audio before starting a new one
+        stopAudioPlayback();
+
+        const synthesizeUrl = getApiUrl("/synthesize");
+        console.log("TTS API URL:", synthesizeUrl);
+        const response = await fetch(synthesizeUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            text: text.trim(),
+            voice: "alena",
+            lang: "ru-RU",
+            format: "oggopus",
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`TTS request failed: ${response.status}`);
+        }
+
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        const audio = new Audio(audioUrl);
+
+        // remember current audio to allow stopping from other UI actions
+        currentAudioRef.current = audio;
+        currentAudioUrlRef.current = audioUrl;
+
+        audio.onended = () => {
+          try {
+            if (currentAudioUrlRef.current === audioUrl) {
+              URL.revokeObjectURL(audioUrl);
+              currentAudioUrlRef.current = null;
+            }
+          } catch (err) {
+            // ignore
+          }
+          currentAudioRef.current = null;
+        };
+
+        audio.onerror = (error) => {
+          console.error("Audio playback error:", error);
+          try {
+            if (currentAudioUrlRef.current === audioUrl) {
+              URL.revokeObjectURL(audioUrl);
+              currentAudioUrlRef.current = null;
+            }
+          } catch (err) {
+            // ignore
+          }
+          currentAudioRef.current = null;
+        };
+
+        await audio.play();
+      } catch (error) {
+        console.error("TTS error:", error);
+        handleError(error, { context: "tts_playback" });
+      }
+    },
+    [ttsEnabled, handleError, stopAudioPlayback]
+  );
+
   const handleWebSocketMessage = useCallback(
     (message) => {
       try {
@@ -225,38 +342,47 @@ const ChatWidget = ({
               setMessages((prev) => {
                 const lastMessage = prev[prev.length - 1];
                 if (lastMessage?.isStreaming) {
-                  return [
-                    ...prev.slice(0, -1),
-                    {
-                      ...lastMessage,
-                      isStreaming: false,
-                      interrupted: false,
-                      // attach any final product cards/navigation info
-                      product_cards:
-                        data.product_cards || lastMessage.product_cards,
-                      navigation_info:
-                        data.navigation_info || lastMessage.navigation_info,
-                    },
-                  ];
+                  const completedMessage = {
+                    ...lastMessage,
+                    isStreaming: false,
+                    interrupted: false,
+                    // attach any final product cards/navigation info
+                    product_cards:
+                      data.product_cards || lastMessage.product_cards,
+                    navigation_info:
+                      data.navigation_info || lastMessage.navigation_info,
+                  };
+
+                  // Play TTS for completed message
+                  if (ttsEnabled && completedMessage.content) {
+                    playTTSAudio(completedMessage.content);
+                  }
+
+                  return [...prev.slice(0, -1), completedMessage];
                 }
                 return prev;
               });
               setIsTyping(false);
               clearTypingTimeout();
             } else {
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: uuidv4(),
-                  type: "assistant",
-                  content: data.content || "",
-                  timestamp: new Date(),
-                  isStreaming: false,
-                  interrupted: false,
-                  product_cards: data.product_cards || null,
-                  navigation_info: data.navigation_info || null,
-                },
-              ]);
+              const newMessage = {
+                id: uuidv4(),
+                type: "assistant",
+                content: data.content || "",
+                timestamp: new Date(),
+                isStreaming: false,
+                interrupted: false,
+                product_cards: data.product_cards || null,
+                navigation_info: data.navigation_info || null,
+              };
+
+              setMessages((prev) => [...prev, newMessage]);
+
+              // Play TTS for non-streaming message
+              if (ttsEnabled && newMessage.content) {
+                playTTSAudio(newMessage.content);
+              }
+
               setIsTyping(false);
               clearTypingTimeout();
             }
@@ -287,7 +413,13 @@ const ChatWidget = ({
         clearTypingTimeout();
       }
     },
-    [startTypingTimeout, clearTypingTimeout, handleError]
+    [
+      startTypingTimeout,
+      clearTypingTimeout,
+      handleError,
+      ttsEnabled,
+      playTTSAudio,
+    ]
   );
 
   // Stable handlers to prevent unnecessary reconnections
@@ -412,6 +544,21 @@ const ChatWidget = ({
     }
   }, [STORAGE_KEY]);
 
+  const handleToggleTTS = useCallback(() => {
+    setTtsEnabled((prev) => {
+      const newValue = !prev;
+      try {
+        window.localStorage.setItem(
+          `chat_widget_tts_${providedSessionId || "default"}`,
+          newValue ? "true" : "false"
+        );
+      } catch (err) {
+        console.warn("Failed to persist TTS state to storage", err);
+      }
+      return newValue;
+    });
+  }, [providedSessionId]);
+
   // Auto-scroll to latest message
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -449,6 +596,17 @@ const ChatWidget = ({
     }
   }, [isOpen, OPEN_STATE_KEY]);
 
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        stopAudioPlayback();
+      } catch (err) {
+        // ignore
+      }
+    };
+  }, [stopAudioPlayback]);
+
   return (
     <WidgetContainer>
       {isOpen && (
@@ -473,6 +631,9 @@ const ChatWidget = ({
             onClose={handleCloseChat}
             onClearHistory={handleClearHistory}
             messagesEndRef={messagesEndRef}
+            ttsEnabled={ttsEnabled}
+            onToggleTTS={handleToggleTTS}
+            onAnyButtonClick={stopAudioPlayback}
           />
         </>
       )}

@@ -164,6 +164,11 @@ export const theme = {
   components: {
     button: {
       sizes: {
+        xs: {
+          width: "24px",
+          height: "24px",
+          fontSize: "12px",
+        },
         sm: {
           width: "32px",
           height: "32px",

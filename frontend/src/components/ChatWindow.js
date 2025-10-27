@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback, useMemo } from "react";
 import styled, { keyframes } from "styled-components";
+import { useTheme } from "styled-components";
 import {
   gradientBackground,
   focusStyles,
@@ -10,6 +11,7 @@ import {
 } from "../styles/mixins";
 import MessageList from "./MessageList";
 import MessageInput from "./MessageInput";
+import SpeakerIcon from "./SpeakerIcon";
 
 const slideIn = keyframes`
   from { transform: translateY(100%); opacity: 0; }
@@ -99,12 +101,35 @@ const ClearButton = styled.button`
   ${focusStyles}
   background: ${(props) => props.theme.colors.overlay};
   color: ${(props) => props.theme.colors.textLight};
-  width: ${(props) => props.theme.components.button.sizes.sm.width};
-  height: ${(props) => props.theme.components.button.sizes.sm.height};
+  width: ${(props) => props.theme.components.button.sizes.xs.width};
+  height: ${(props) => props.theme.components.button.sizes.xs.height};
+  font-size: ${(props) => props.theme.components.button.sizes.xs.fontSize};
+  line-height: 1;
   transition: ${(props) => props.theme.transitions.button};
 
   &:hover {
     background: ${(props) => props.theme.colors.overlayHover};
+  }
+`;
+
+const TTSButton = styled.button`
+  ${circularButton}
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.overlay};
+  color: ${(props) => props.theme.colors.textLight};
+  width: ${(props) => props.theme.components.button.sizes.xs.width};
+  height: ${(props) => props.theme.components.button.sizes.xs.height};
+  font-size: ${(props) => props.theme.components.button.sizes.xs.fontSize};
+  line-height: 1;
+  transition: ${(props) => props.theme.transitions.button};
+
+  &:hover {
+    background: ${(props) => props.theme.colors.overlayHover};
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 `;
 
@@ -125,8 +150,13 @@ const ChatWindow = React.memo(
     connectionStatus,
     messagesEndRef,
     isOpen,
+    ttsEnabled = false,
+    onToggleTTS,
+    onAnyButtonClick,
   }) => {
     // Note: MessageList now handles auto-scroll on open to ensure container-level control
+
+    const theme = useTheme();
 
     // Memoize status text computation to prevent recalculation
     const statusText = useMemo(() => {
@@ -156,13 +186,31 @@ const ChatWindow = React.memo(
       }
     }, [connectionStatus]);
 
+    const rootRef = React.useRef(null);
+
+    React.useEffect(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      const handler = (e) => {
+        try {
+          if (e.target && e.target.closest && e.target.closest("button")) {
+            onAnyButtonClick && onAnyButtonClick();
+          }
+        } catch (err) {
+          // ignore
+        }
+      };
+      root.addEventListener("click", handler);
+      return () => root.removeEventListener("click", handler);
+    }, [onAnyButtonClick]);
+
     return (
-      <ChatContainer>
+      <ChatContainer ref={rootRef}>
         <Header>
           <Title>
             <TitleText>
               <StatusDot color={statusColor} />
-              Чат с ИИ-помощником
+              Онлайн-консультант
             </TitleText>
           </Title>
           <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
@@ -175,6 +223,22 @@ const ChatWindow = React.memo(
                 🗑
               </ClearButton>
             )}
+            <TTSButton
+              $isActive={ttsEnabled}
+              onClick={() => onToggleTTS && onToggleTTS()}
+              aria-label={
+                ttsEnabled ? "Отключить озвучивание" : "Включить озвучивание"
+              }
+              title={
+                ttsEnabled ? "Отключить озвучивание" : "Включить озвучивание"
+              }
+              disabled={!onToggleTTS}
+            >
+              <SpeakerIcon
+                muted={!ttsEnabled}
+                fillColor={theme.colors.textLight}
+              />
+            </TTSButton>
             <CloseButton
               onClick={onClose}
               aria-label="Закрыть чат"
@@ -210,6 +274,9 @@ const ChatWindow = React.memo(
       prevProps.messages.length === nextProps.messages.length &&
       prevProps.onSendMessage === nextProps.onSendMessage &&
       prevProps.onClose === nextProps.onClose &&
+      prevProps.ttsEnabled === nextProps.ttsEnabled &&
+      prevProps.onToggleTTS === nextProps.onToggleTTS &&
+      prevProps.onAnyButtonClick === nextProps.onAnyButtonClick &&
       // Compare last message for streaming updates
       (prevProps.messages.length === 0 ||
         nextProps.messages.length === 0 ||

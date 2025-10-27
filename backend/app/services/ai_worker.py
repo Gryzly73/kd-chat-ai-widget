@@ -6,6 +6,8 @@ import asyncio
 import json
 from typing import Any, AsyncGenerator, Callable, Dict, List, Optional
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.ai_response import AIResponse
@@ -20,7 +22,6 @@ from app.services.product_service import ProductService
 from app.services.product_service import (
     product_service as default_product_service,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 
@@ -433,8 +434,9 @@ async def generate_and_persist_ai(
     )
 
     # Pydantic model live import to validate classifier result
-    from app.schemas.ai_response import ClassifierResponse
     from pydantic import ValidationError as PydanticValidationError
+
+    from app.schemas.ai_response import ClassifierResponse
 
     try:
         class_res = ClassifierResponse(**classifier_result)

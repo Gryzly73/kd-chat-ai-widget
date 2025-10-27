@@ -117,7 +117,7 @@ const config = {
   },
 };
 
-// Get backend URL based on current protocol and environment
+// Get backend WebSocket URL based on current protocol and environment
 export function getBackendUrl() {
   const currentConfig = config.websocket[config.environment];
 
@@ -128,6 +128,16 @@ export function getBackendUrl() {
   }
 
   return currentConfig.ws;
+}
+
+// Get backend HTTP API URL
+export function getApiUrl(endpoint = "") {
+  const wsUrl = getBackendUrl();
+  // Convert WebSocket URL to HTTP URL
+  const httpUrl = wsUrl
+    .replace("ws://", "http://")
+    .replace("wss://", "https://");
+  return `${httpUrl}${endpoint}`;
 }
 
 // Get configuration value with optional fallback

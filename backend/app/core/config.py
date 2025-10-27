@@ -4,7 +4,7 @@ Configuration module for Chat AI Widget Backend
 
 import os
 from pathlib import Path
-from typing import List, Union
+from typing import List, Optional, Union
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -123,6 +123,7 @@ class AISettings(BaseSettings):
         default=Path("app/services/prompts/base_prompt.yml"),
         description="Path to prompts YAML",
     )
+    speech_provider: str = Field(default="yandex")
 
 
 class YandexAISettings(BaseSettings):
@@ -227,6 +228,51 @@ class WebsocketSettings(BaseSettings):
     )
 
 
+class YandexSpeechSettings(BaseSettings):
+    """
+    Yandex speech configuration settings.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="yandex_speech_",
+        extra="ignore",
+    )
+    api_key: str = Field(..., description="Yandex speech API key")
+    folder_id: str = Field(..., description="Yandex speech folder ID")
+    api_timeout: int = Field(
+        default=600, description="Yandex speech API timeout in seconds"
+    )
+    transcribe_url: str = Field(
+        default="https://stt.api.cloud.yandex.net/speech/v1/stt:recognize",
+        description="Yandex speech transcribe URL",
+    )
+    synthesize_url: str = Field(
+        default="https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize",
+        description="Yandex speech synthesize URL",
+    )
+
+
+class OtherSpeechSettings(BaseSettings):
+    """
+    Speech configuration settings.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="other_speech_",
+        extra="ignore",
+    )
+    api_url: Optional[str] = Field(
+        default=None, description="Other speech API URL"
+    )
+    api_timeout: int = Field(
+        default=600, description="Other speech API timeout in seconds"
+    )
+
+
 class Settings(BaseSettings):
     """
     Base configuration settings class.
@@ -242,6 +288,8 @@ class Settings(BaseSettings):
     security: SecuritySettings = SecuritySettings()
     log: LoggingSettings = LoggingSettings()
     ws: WebsocketSettings = WebsocketSettings()
+    yandex_speech: YandexSpeechSettings = YandexSpeechSettings()
+    other_speech: OtherSpeechSettings = OtherSpeechSettings()
 
 
 settings = Settings()

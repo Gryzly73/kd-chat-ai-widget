@@ -38,7 +38,10 @@ module.exports = {
       },
       {
         test: /\.svg$/i,
-        type: "asset/inline",
+        type: "asset/resource",
+        generator: {
+          filename: "assets/icons/[name].[hash][ext]",
+        },
       },
     ],
   },
