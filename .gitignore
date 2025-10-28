@@ -13,3 +13,4 @@ xt-*.sh
 
 .pytest_cache/
 .coverage
+.storage/
