@@ -6,6 +6,7 @@ from typing import AsyncGenerator, Callable
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -68,7 +69,14 @@ async def init_mysql_db():
     # For a read-only catalog, we might not need to create tables programmatically
     # if the schema is managed externally.
     # If we need to create tables, we'd define models using MySQLBase.
-    logger.info("MySQL database initialization (read-only catalog)")
+    # Test connection by executing a simple query
+    try:
+        async with mysql_engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        logger.info("MySQL database initialization (read-only catalog)")
+    except Exception as e:
+        logger.error(f"Failed to connect to MySQL database: {e}")
+        raise
 
 
 async def close_mysql_db():

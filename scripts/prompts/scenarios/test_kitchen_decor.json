@@ -1,0 +1,20 @@
+[
+  {
+    "query": "кухня",
+    "context": {},
+    "expected_intent": "search_products"
+  },
+  {
+    "query": "украшение",
+    "context": {
+      "room": "кухня"
+    },
+    "expected_intent": "search_products",
+    "expected_context_after": {
+      "room": "кухня",
+      "name": "украшение"
+    },
+    "expected_is_clarification": true
+  }
+]
+

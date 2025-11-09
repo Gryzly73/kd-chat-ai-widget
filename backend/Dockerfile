@@ -1,4 +1,4 @@
-FROM python:3.12.9-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 
@@ -20,8 +20,12 @@ COPY . .
 # Создание директории для логов
 RUN mkdir -p /app/logs
 
+# Исправление окончаний строк для startup.sh и установка прав на выполнение
+RUN sed -i 's/\r$//' /app/startup.sh && \
+    chmod +x /app/startup.sh
+
 # Экспонирование порта
 EXPOSE 8000
 
-# Команда запуска
-CMD ["./startup.sh"] 
+# Команда запуска (используем bash явно)
+CMD ["/bin/bash", "/app/startup.sh"] 

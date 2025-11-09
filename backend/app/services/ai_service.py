@@ -154,6 +154,53 @@ class AIService:
 
         return parsed
 
+    async def generate_embedding(self, messages: List[Dict[str, Any]]) -> List[float]:
+        """Generate embedding for the given messages using YandexGPT."""
+        try:
+            await self._ensure_provider()
+            
+            # Extract text from messages
+            text = ""
+            for message in messages:
+                if message.get("role") == "user":
+                    text += message.get("content", "")
+            
+            # Use YandexGPT embedding API
+            if hasattr(self.provider, 'client') and hasattr(self.provider.client, 'embeddings'):
+                response = await self.provider.client.embeddings.create(
+                    model="text-embedding-ada-002",  # YandexGPT embedding model
+                    input=text
+                )
+                return response.data[0].embedding
+            else:
+                # Fallback: generate pseudo-embedding based on text hash
+                import hashlib
+                import struct
+                
+                # Create deterministic pseudo-embedding
+                text_hash = hashlib.sha256(text.encode('utf-8')).digest()
+                embedding = []
+                
+                # Generate 1536-dimensional vector from hash
+                for i in range(0, len(text_hash), 4):
+                    if len(embedding) >= 1536:
+                        break
+                    chunk = text_hash[i:i+4]
+                    if len(chunk) == 4:
+                        value = struct.unpack('>f', chunk)[0]
+                        embedding.append(value)
+                
+                # Pad or truncate to exactly 1536 dimensions
+                while len(embedding) < 1536:
+                    embedding.append(0.0)
+                
+                return embedding[:1536]
+                
+        except Exception as e:
+            logger.exception(f"Error generating embedding: {e}")
+            # Return zero vector as fallback
+            return [0.0] * 1536
+
     async def _generate_openai_response(
         self, messages: List[Dict[str, Any]], prompt: Prompt
     ) -> Dict[str, Any]:

@@ -30,11 +30,23 @@ async def lifespan(app: FastAPI):
     # Initialize database
     try:
         await init_db()
-        await init_mysql_db()
-        logger.info("Databases initialized successfully")
+        logger.info("PostgreSQL database initialized successfully")
     except Exception as e:
-        logger.error("Failed to initialize database", error=str(e))
-        raise
+        logger.warning(
+            "Failed to initialize PostgreSQL database. "
+            "Some features may not work. Error: %s",
+            str(e),
+        )
+    
+    try:
+        await init_mysql_db()
+        logger.info("MySQL database initialized successfully")
+    except Exception as e:
+        logger.warning(
+            "Failed to initialize MySQL database. "
+            "Product catalog features may not work. Error: %s",
+            str(e),
+        )
 
     yield
 

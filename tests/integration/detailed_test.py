@@ -1,7 +1,30 @@
 #!/usr/bin/env python3
-"""
-Тестирование запросов с детальным сохранением результатов в файл
-Использование: python detailed_test.py [--output filename] [--format json|csv]
+"""python tests/integration/detailed_test.py
+
+# Указать имя файла
+python tests/integration/detailed_test.py --output my_test_results
+
+# Выбрать формат (json, csv, txt, all)
+python tests/integration/detailed_test.py --format json
+
+# Выбрать набор запросов (basic, extended)
+python tests/integration/detailed_test.py --queries extended
+
+# Ограничить количество запросов
+python tests/integration/detailed_test.py --limit 5
+
+# Комбинированные параметры
+python tests/integration/detailed_test.py --output detailed_results --format all --queries basic --limit 10
+
+Это автономный скрипт для детального тестирования AI классификации с расширенной аналитикой и сохранением результатов в различных форматах. В отличие от run_classification_with_file_output.py, он работает напрямую без pytest.
+🔧 Ключевые функции:
+1. Детальное тестирование запросов:
+Тестирует каждый запрос индивидуально
+Измеряет время выполнения
+Записывает все ошибки
+Собирает подробную статистику
+Скрипт создает свой собственный промпт (строки 60-98)
+
 """
 
 import os

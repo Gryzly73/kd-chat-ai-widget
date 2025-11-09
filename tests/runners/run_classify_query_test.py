@@ -1,12 +1,20 @@
 # backend/tests/run_classify_query_test.py
 """
 Скрипт для запуска тестов classify_query() с реальным LLM
-"""
 
-import os
-import sys
-import subprocess
-from datetime import datetime
+Скрипт запускает комплексное тестирование AI классификации запросов 
+с использованием настоящего LLM (Yandex GPT). 
+Он тестирует способность AI правильно понимать и классифицировать 
+пользовательские запросы в интернет-магазине. 
+
+Фикстура: mock_prompt (строки 153-200+)
+Метод: Хардкодированный текст в коде
+
+Скрипт берет промпт из:
+Файл: tests/integration/test_interactive_classification.py
+Фикстура: mock_prompt (строки 153-200+)
+Метод: Хардкодированный текст в коде
+"""
 
 def main():
     """Run classify_query tests with real LLM"""

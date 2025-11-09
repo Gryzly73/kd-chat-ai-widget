@@ -11,8 +11,8 @@ ENV REACT_APP_BACKEND_URL_WSS=${REACT_APP_BACKEND_URL_WSS}
 COPY frontend/package*.json ./
 
 # Install build tools required for some native modules, install deps, then remove build tools
-RUN apk add --no-cache --virtual .gyp python3 make g++ \
-  && npm ci --silent \
+RUN apk update && apk add --no-cache --virtual .gyp python3 make g++ \
+  && npm install --silent \
   && apk del .gyp
 
 # Copy frontend sources only

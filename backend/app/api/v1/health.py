@@ -21,7 +21,7 @@ async def yandex_health_check():
         from app.services.prompts.prompts import get_prompts
 
         prompts = await get_prompts()
-        test_messages = [{"role": "user", "text": "Привет"}]
+        test_messages = [{"role": "user", "content": "Привет"}]
         prompt = prompts.base_prompt
 
         response = await yandex_gpt_service.generate_response(

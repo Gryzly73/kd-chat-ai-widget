@@ -9,6 +9,11 @@ from typing import List, Union
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Determine base directory and .env file path
+# This ensures .env is found regardless of where the script is run from
+BASE_DIR = Path(__file__).parent.parent.parent  # Go up from app/core/config.py to backend/
+ENV_FILE = BASE_DIR / ".env"
+
 
 class GlobalSettings(BaseSettings):
     """
@@ -16,7 +21,7 @@ class GlobalSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         extra="ignore",
     )
 
@@ -43,7 +48,7 @@ class APISettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="api_",
         extra="ignore",
@@ -58,7 +63,7 @@ class DatabaseSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="postgres_",
         extra="ignore",
@@ -84,7 +89,7 @@ class MySQLSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="mysql_",
         extra="ignore",
@@ -111,7 +116,7 @@ class AISettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="ai_",
         extra="ignore",
@@ -131,7 +136,7 @@ class YandexAISettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="yandex_gpt_",
         extra="ignore",
@@ -148,7 +153,7 @@ class OllamaSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="ollama_",
         extra="ignore",
@@ -170,7 +175,7 @@ class SecuritySettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="security_",
         extra="ignore",
@@ -197,7 +202,7 @@ class LoggingSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="log_",
         extra="ignore",
@@ -213,7 +218,7 @@ class WebsocketSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         env_prefix="websocket_",
         extra="ignore",

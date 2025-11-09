@@ -1,0 +1,85 @@
+{
+  "metadata": {
+    "extraction_date": "2025-11-01T10:04:36.271582",
+    "total_products": 5,
+    "successful_extractions": 0,
+    "failed_extractions": 0,
+    "cached_products": 5,
+    "stats": {
+      "total_products": 5,
+      "processed_products": 5,
+      "successful_extractions": 0,
+      "failed_extractions": 0,
+      "cached_products": 5,
+      "duplicates_found": 0,
+      "start_time": "2025-11-01T10:04:36.197614"
+    }
+  },
+  "products": {
+    "12": {
+      "product_id": 12,
+      "product_name": "Салатник  Облачные фантазии",
+      "original_category": "Салатники",
+      "category": "Посуда и сервировка",
+      "name": "салатник",
+      "material": "фарфор",
+      "color": "",
+      "size": "",
+      "source_hash": "0599db234dead61084efa25890737247",
+      "extracted_at": "2025-10-31T11:43:01.358908",
+      "updated_at": "2025-11-01T10:04:36.269980"
+    },
+    "296": {
+      "product_id": 296,
+      "product_name": "Салатник Петербург",
+      "original_category": "Салатники",
+      "category": "Посуда и сервировка",
+      "name": "сервиз «Петербург»",
+      "material": "костяной фарфор",
+      "color": "",
+      "size": "",
+      "source_hash": "5d2147b1ada2807e00054e62f6977037",
+      "extracted_at": "2025-10-31T11:43:02.811333",
+      "updated_at": "2025-11-01T10:04:36.270331"
+    },
+    "230": {
+      "product_id": 230,
+      "product_name": "Ваза для фруктов Купель",
+      "original_category": "Вазы и этажерки",
+      "category": "Посуда и сервировка",
+      "name": "ваза для фруктов Купель",
+      "material": "никелированная латунь",
+      "color": "",
+      "size": "",
+      "source_hash": "6d3dab5392564f2fe99806365ec52fbc",
+      "extracted_at": "2025-10-31T11:43:04.216200",
+      "updated_at": "2025-11-01T10:04:36.270681"
+    },
+    "229": {
+      "product_id": 229,
+      "product_name": "Набор бокалов для пива Вуаль",
+      "original_category": "Бокалы для пива и коньяка",
+      "category": "Посуда и сервировка",
+      "name": "набор бокалов для пива",
+      "material": "стекло",
+      "color": "",
+      "size": "",
+      "source_hash": "00873beb1e08e4740998ba42a48f0985",
+      "extracted_at": "2025-10-31T11:43:05.541043",
+      "updated_at": "2025-11-01T10:04:36.270984"
+    },
+    "13": {
+      "product_id": 13,
+      "product_name": "Тарелка обеденная Весна",
+      "original_category": "Тарелки",
+      "category": "Посуда и сервировка",
+      "name": "тарелка обеденная",
+      "material": "фарфор",
+      "color": "",
+      "size": "",
+      "source_hash": "138c1303121842299f502dbd4d442f48",
+      "extracted_at": "2025-10-31T11:43:06.829587",
+      "updated_at": "2025-11-01T10:04:36.271300"
+    }
+  }
+}

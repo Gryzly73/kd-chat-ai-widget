@@ -6,6 +6,7 @@ import asyncio
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
+import aiohttp
 from openai import AsyncOpenAI
 from pydantic import BaseModel
 
@@ -43,11 +44,11 @@ class YandexProvider(BaseAIProvider):
     """Yandex Cloud LLM provider implementation."""
 
     def __init__(self) -> None:
-        self.client = AsyncOpenAI(
-            base_url="https://llm.api.cloud.yandex.net/v1",
-            api_key=settings.yandexai.api_key,
-        )
-        self.model = f"gpt://{settings.yandexai.folder_id}/{settings.yandexai.model}/latest"
+        # YandexGPT использует прямой HTTP API, а не OpenAI-совместимый
+        self.api_url = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
+        self.api_key = settings.yandexai.api_key
+        self.folder_id = settings.yandexai.folder_id
+        self.model = settings.yandexai.model
 
     async def create_completion(
         self,
@@ -55,18 +56,62 @@ class YandexProvider(BaseAIProvider):
         temperature: float,
         max_tokens: int,
     ) -> Any:
-        """Forward request to Yandex-compatible AsyncOpenAI client."""
-        raw = await self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
+        """Create completion using YandexGPT direct HTTP API."""
+        
+        # Преобразуем сообщения в формат YandexGPT
+        yandex_messages = []
+        for msg in messages:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            # YandexGPT использует "system" и "user" роли
+            if role == "assistant":
+                role = "user"  # YandexGPT не поддерживает assistant в messages
+            yandex_messages.append({"role": role, "text": content})
+        
+        payload = {
+            "modelUri": f"gpt://{self.folder_id}/{self.model}/latest",
+            "completionOptions": {
+                "stream": False,
+                "temperature": temperature,
+                "maxTokens": max_tokens
+            },
+            "messages": yandex_messages
+        }
+        
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        
         try:
-            content = raw.choices[0].message.content
-        except Exception:
-            content = ""
-        return ProviderResponse(content=content, raw=raw)
+            timeout = aiohttp.ClientTimeout(total=60.0)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(
+                    self.api_url,
+                    json=payload,
+                    headers=headers
+                ) as response:
+                    if response.status != 200:
+                        error_text = await response.text()
+                        logger.error(f"YandexGPT API error {response.status}: {error_text}")
+                        raise Exception(f"YandexGPT API error {response.status}: {error_text[:200]}")
+                    
+                    result = await response.json()
+                    
+                    # Извлекаем текст из ответа YandexGPT
+                    try:
+                        content = result["result"]["alternatives"][0]["message"]["text"]
+                    except (KeyError, IndexError) as e:
+                        logger.error(f"Failed to extract content from YandexGPT response: {e}, response: {result}")
+                        content = ""
+                    
+                    return ProviderResponse(content=content, raw=result)
+        except asyncio.TimeoutError:
+            logger.error("YandexGPT API request timed out after 60 seconds")
+            raise Exception("Request timed out: YandexGPT API did not respond in time")
+        except Exception as e:
+            logger.error(f"YandexGPT API error: {e}")
+            raise
 
 
 class OllamaProvider(BaseAIProvider):

@@ -14,3 +14,12 @@ xt-*.sh
 .pytest_cache/
 .coverage
 .storage/
+.qdrant/storage/
+# Qdrant database files (should not be in repository)
+qdrant/storage/
+qdrant/snapshots/
+qdrant/*.log
+qdrant/temp/
+results/
+scripts/results/
+

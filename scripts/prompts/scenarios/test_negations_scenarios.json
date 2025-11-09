@@ -1,0 +1,333 @@
+{
+  "description": "Тестовые сценарии для проверки обработки отрицаний через поля exclude_*",
+  "scenarios": [
+    {
+      "id": "N1",
+      "category": "Отрицания",
+      "description": "Явное отрицание цвета: 'не белая'",
+      "dialog": [
+        "пижама белая",
+        "не белая"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "exclude_color": "белый"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N2",
+      "category": "Отрицания",
+      "description": "Контекстное отрицание: 'а красную' (после 'белая')",
+      "dialog": [
+        "пижама белая",
+        "а красную"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "красный",
+            "exclude_color": "белый"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N3",
+      "category": "Отрицания",
+      "description": "Сравнительное отрицание: 'лучше синяя' (накопление исключений)",
+      "dialog": [
+        "пижама белая",
+        "а красную",
+        "лучше синяя"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "красный",
+            "exclude_color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "синий",
+            "exclude_color": "белый"
+          },
+          "should_clear": false,
+          "note": "LLM может накапливать исключения (белый, красный) или только последнее (белый)"
+        }
+      ]
+    },
+    {
+      "id": "N4",
+      "category": "Отрицания",
+      "description": "Отрицание материала: 'не хлопок'",
+      "dialog": [
+        "пижама хлопок",
+        "не хлопок"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "material": "хлопок"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "exclude_material": "хлопок"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N5",
+      "category": "Отрицания",
+      "description": "Отрицание помещения: 'не для кухни'",
+      "dialog": [
+        "посуда для кухни",
+        "не для кухни"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "room": "кухня"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "exclude_room": "кухня"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N6",
+      "category": "Отрицания",
+      "description": "Альтернативное отрицание: 'вместо белых'",
+      "dialog": [
+        "бокалы белые",
+        "вместо белых"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "бокалы",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "бокалы",
+            "category": "посуда",
+            "exclude_color": "белый"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N7",
+      "category": "Отрицания",
+      "description": "Множественное отрицание: 'любой материал, но не дерево'",
+      "dialog": [
+        "поднос деревянный",
+        "любой материал, но не дерево"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "поднос",
+            "category": "посуда",
+            "material": "дерево"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "поднос",
+            "category": "посуда",
+            "exclude_material": "дерево"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N8",
+      "category": "Отрицания",
+      "description": "Комплексное отрицание: несколько полей одновременно",
+      "dialog": [
+        "пижама белая хлопок",
+        "не белая и не хлопок"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "белый",
+            "material": "хлопок"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "exclude_color": "белый",
+            "exclude_material": "хлопок"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N9",
+      "category": "Отрицания",
+      "description": "Отрицание с последующим уточнением: 'не белая, а красная'",
+      "dialog": [
+        "пижама белая",
+        "не белая, а красная"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "color": "красный",
+            "exclude_color": "белый"
+          },
+          "should_clear": false
+        }
+      ]
+    },
+    {
+      "id": "N10",
+      "category": "Отрицания",
+      "description": "Накопление исключений материала: несколько отрицаний",
+      "dialog": [
+        "пижама хлопок",
+        "не хлопок",
+        "любой материал, но не дерево"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "material": "хлопок"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "exclude_material": "хлопок"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "context_after": {
+            "name": "пижама",
+            "category": "текстиль",
+            "exclude_material": "хлопок, дерево"
+          },
+          "should_clear": false
+        }
+      ]
+    }
+  ]
+}
+

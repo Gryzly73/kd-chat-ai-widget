@@ -1,0 +1,564 @@
+{
+  "description": "Сложные и неоднозначные тестовые сценарии для диалогового извлечения",
+  "scenarios": [
+    {
+      "id": "A1",
+      "category": "Сложные расплывчатые запросы",
+      "description": "Множественные расплывчатые запросы подряд",
+      "dialog": [
+        "хочу что-то для дома",
+        "что-то красивое",
+        "ну что-нибудь интересное"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "room": "дом"
+          },
+          "needs_clarification": true
+        },
+        {
+          "step": 2,
+          "should_ask_question": true,
+          "confidence_range": [0.3, 0.7],
+          "question_type": "product_clarification"
+        },
+        {
+          "step": 3,
+          "should_ask_question": true,
+          "confidence_range": [0.3, 0.7],
+          "question_type": "product_clarification"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "category": "Сложные расплывчатые запросы",
+      "description": "Расплывчатый запрос с контекстом категории",
+      "dialog": [
+        "ищу посуду",
+        "что-то элегантное и стильное"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "should_ask_question": true,
+          "question_type": "field_clarification"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "category": "Неоднозначность нового товара vs уточнение",
+      "description": "Запрос с маркером 'еще', но семантически связанный",
+      "dialog": [
+        "хочу подарок для свадьбы",
+        "еще что-то для молодоженов"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "occasion": "свадьба",
+            "purpose": "подарочное"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "is_new_query": false,
+          "context_after": {
+            "occasion": "свадьба",
+            "purpose": "подарочное"
+          },
+          "note": "Семантически связан с предыдущим, хотя есть маркер 'еще'"
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "category": "Неоднозначность нового товара vs уточнение",
+      "description": "Изменение категории - новый товар или уточнение?",
+      "dialog": [
+        "ищу текстиль",
+        "нет, нужна посуда"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "category": "текстиль"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "is_new_query": true,
+          "confidence_min": 0.7,
+          "context_after": {
+            "category": "посуда"
+          },
+          "should_clear": true,
+          "note": "Явное исправление категории - новый запрос"
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "category": "Сложные семантические связи",
+      "description": "Множественное наследование характеристик",
+      "dialog": [
+        "ищу белую тарелку в классическом стиле",
+        "такой же поднос",
+        "и салатник в том же стиле"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "тарелка",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "поднос",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический"
+          },
+          "note": "Новый товар наследует цвет и стиль"
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "салатник",
+            "category": "посуда",
+            "style": "классический",
+            "note": "Наследует только стиль, цвет может не наследоваться если не упомянут"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "category": "Сложные семантические связи",
+      "description": "Контекстные ссылки с отрицанием",
+      "dialog": [
+        "ищу посуду",
+        "белую",
+        "но не классическую"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "category": "посуда",
+            "color": "белый",
+            "style": "не классический",
+            "note": "Отрицание должно быть сохранено или преобразовано"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A7",
+      "category": "Многошаговые сложные диалоги",
+      "description": "Постепенное уточнение с изменениями и дополнениями",
+      "dialog": [
+        "хочу подарок",
+        "для свадьбы",
+        "посуда белая",
+        "нет, лучше цветная",
+        "и стильная",
+        "с росписью"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "purpose": "подарочное"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда",
+            "color": "цветной",
+            "note": "Белый заменен на цветной"
+          }
+        },
+        {
+          "step": 5,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда",
+            "color": "цветной",
+            "style": "стильный"
+          }
+        },
+        {
+          "step": 6,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда",
+            "color": "цветной",
+            "style": "стильный",
+            "design_details": "роспись"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A8",
+      "category": "Пограничные ситуации",
+      "description": "Запрос, который может быть и поиском, и вопросом",
+      "dialog": [
+        "ищу кольца",
+        "где производство кижи"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "кольца",
+            "category": "аксессуары"
+          }
+        },
+        {
+          "step": 2,
+          "initial_intent": "text_only",
+          "should_redefine": true,
+          "final_intent": "search_products",
+          "is_clarification": true,
+          "clarifies_field": "collection",
+          "context_after": {
+            "name": "кольца",
+            "category": "аксессуары",
+            "collection": "кижи"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A9",
+      "category": "Пограничные ситуации",
+      "description": "Короткий ответ после вопроса системы",
+      "dialog": [
+        "хочу посуду",
+        "что-то красивое",
+        "белая"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "should_ask_question": true,
+          "question_type": "field_clarification"
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "category": "посуда",
+            "color": "белый",
+            "note": "Ответ на вопрос системы - уточнение цвета"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "category": "Эдж-кейсы",
+      "description": "Очень длинный запрос с множеством характеристик и уточнений",
+      "dialog": [
+        "ищу подарок для свадьбы - красивый набор белой посуды в классическом стиле для сервировки стола, желательно из коллекции Вуаль, на 6 персон, с золотой каемкой, для гостиной, может быть с ручной росписью"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "occasion": "свадьба",
+            "purpose": "подарочное",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический",
+            "collection": "Вуаль",
+            "quantity": "на 6 персон",
+            "design_details": "золотая каемка",
+            "room": "гостиная",
+            "features": "ручная роспись"
+          },
+          "ready_for_search": true
+        }
+      ]
+    },
+    {
+      "id": "A11",
+      "category": "Неоднозначные ситуации",
+      "description": "Запрос с множественными неопределенностями",
+      "dialog": [
+        "хочу что-то для подарка",
+        "что-нибудь интересное и необычное"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "purpose": "подарочное"
+          },
+          "needs_clarification": true
+        },
+        {
+          "step": 2,
+          "should_ask_question": true,
+          "confidence_range": [0.3, 0.7],
+          "question_type": "product_clarification"
+        }
+      ]
+    },
+    {
+      "id": "A12",
+      "category": "Сложные семантические связи",
+      "description": "Переключение между похожими товарами",
+      "dialog": [
+        "ищу тарелки",
+        "белые",
+        "а подносы такие же",
+        "только квадратные"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "тарелки",
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "тарелки",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "подносы",
+            "category": "посуда",
+            "color": "белый",
+            "note": "Наследует цвет от тарелок"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "name": "подносы",
+            "category": "посуда",
+            "color": "белый",
+            "design_details": "квадратные",
+            "note": "Уточнение для подносов"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A13",
+      "category": "Многошаговые сложные диалоги",
+      "description": "Полное изменение запроса в середине диалога",
+      "dialog": [
+        "ищу сережки",
+        "из золота",
+        "нет, забыл, нужен подарок на 8 марта",
+        "красивая ваза"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "сережки",
+            "category": "аксессуары"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "сережки",
+            "category": "аксессуары",
+            "material": "золото"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "is_new_query": true,
+          "confidence_min": 0.7,
+          "context_after": {
+            "occasion": "8 марта",
+            "purpose": "подарочное",
+            "should_clear": true,
+            "note": "Полное изменение - новый запрос"
+          }
+        },
+        {
+          "step": 4,
+          "intent": "search_products",
+          "is_clarification": true,
+          "context_after": {
+            "occasion": "8 марта",
+            "purpose": "подарочное",
+            "name": "ваза",
+            "style": "красивая",
+            "category": "декор"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A14",
+      "category": "Пограничные ситуации",
+      "description": "Расплывчатый запрос после множественных уточнений",
+      "dialog": [
+        "хочу подарок",
+        "для свадьбы",
+        "посуда",
+        "белая",
+        "классическая",
+        "что-то еще красивое"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "purpose": "подарочное"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 5,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический"
+          }
+        },
+        {
+          "step": 6,
+          "should_ask_question": true,
+          "confidence_range": [0.3, 0.7],
+          "note": "Расплывчатый запрос требует уточнения"
+        }
+      ]
+    }
+  ]
+}
+

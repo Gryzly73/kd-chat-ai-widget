@@ -55,7 +55,7 @@ if backend_dir not in sys.path:
 from app.services.ai_service import AIService
 from app.schemas.prompt import Prompt
 from app.services.ai_providers import ProviderResponse
-from .test_queries import TEST_QUERIES, MOCK_RESPONSES, QUERY_CATEGORIES
+from tests.integration.test_queries import TEST_QUERIES, MOCK_RESPONSES, QUERY_CATEGORIES
 
 
 class TestResultLogger:

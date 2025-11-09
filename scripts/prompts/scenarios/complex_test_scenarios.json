@@ -1,0 +1,692 @@
+{
+  "description": "Дополнительные сложные и экстремальные тестовые сценарии для диалогового извлечения",
+  "scenarios": [
+    {
+      "id": "C1",
+      "category": "Комбинированные отрицания и наследование",
+      "description": "Наследование с отрицанием некоторых характеристик",
+      "dialog": [
+        "ищу тарелку белую классическую",
+        "такой же поднос, но не белый",
+        "квадратный"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "тарелка",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "поднос",
+            "category": "посуда",
+            "style": "классический",
+            "exclude_color": "белый",
+            "note": "Наследует style, но исключает color"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "name": "поднос",
+            "category": "посуда",
+            "style": "классический",
+            "exclude_color": "белый",
+            "design_details": "квадратный"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "category": "Множественные изменения подряд",
+      "description": "Несколько изменений характеристик подряд без подтверждения",
+      "dialog": [
+        "хочу посуду",
+        "белая",
+        "нет, лучше красная",
+        "а может синяя",
+        "классический стиль"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "color": "красный",
+            "exclude_color": "белый"
+          },
+          "note": "Изменение цвета с отрицанием предыдущего"
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "color": "синий",
+            "exclude_color": "красный, белый"
+          },
+          "note": "Еще одно изменение цвета"
+        },
+        {
+          "step": 5,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "color": "синий",
+            "style": "классический",
+            "exclude_color": "красный, белый"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "category": "Сложные контекстные ссылки",
+      "description": "Ссылки на предыдущий товар с частичными изменениями",
+      "dialog": [
+        "ищу набор посуды для кухни",
+        "белый цвет",
+        "как тот набор, но для гостиной",
+        "и современный стиль"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "набор посуды",
+            "category": "посуда",
+            "room": "кухня"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "набор посуды",
+            "category": "посуда",
+            "room": "кухня",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "набор посуды",
+            "category": "посуда",
+            "color": "белый",
+            "room": "гостиная",
+            "note": "Наследует цвет и категорию, но меняет room"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "name": "набор посуды",
+            "category": "посуда",
+            "color": "белый",
+            "room": "гостиная",
+            "style": "современный"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "category": "Смешанные типы запросов",
+      "description": "Переключение между поиском, навигацией и текстовыми вопросами",
+      "dialog": [
+        "ищу подарок",
+        "что у вас есть в разделе посуды?",
+        "нужен набор на 6 персон",
+        "какие материалы используются?"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "purpose": "подарочное"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "list_sections",
+          "note": "Переход к навигации, но контекст может сохраниться"
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "context_after": {
+            "purpose": "подарочное",
+            "quantity": "набор на 6 персон",
+            "note": "Возврат к поиску с дополнением контекста"
+          }
+        },
+        {
+          "step": 4,
+          "intent": "text_only",
+          "note": "Информационный вопрос, но может быть уточнением в контексте поиска"
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "category": "Частичные наследования",
+      "description": "Наследование только некоторых полей, не всех",
+      "dialog": [
+        "ищу вазу для гостиной",
+        "белая, классическая",
+        "такая же, но для кухни",
+        "и не классическая, современная"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "ваза",
+            "category": "декор",
+            "room": "гостиная"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "ваза",
+            "category": "декор",
+            "room": "гостиная",
+            "color": "белый",
+            "style": "классический"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "ваза",
+            "category": "декор",
+            "color": "белый",
+            "style": "классический",
+            "room": "кухня",
+            "note": "Наследует color и style, но меняет room"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "name": "ваза",
+            "category": "декор",
+            "color": "белый",
+            "style": "современный",
+            "room": "кухня",
+            "exclude_style": "классический"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "category": "Сложные расплывчатые запросы с отрицаниями",
+      "description": "Расплывчатый запрос с отрицанием определенных характеристик",
+      "dialog": [
+        "хочу что-то красивое для подарка",
+        "но не красное",
+        "и не большое"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "should_ask_question": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "features": "красивое"
+          },
+          "question_type": "product_clarification"
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "features": "красивое",
+            "exclude_color": "красный"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "features": "красивое",
+            "exclude_color": "красный",
+            "exclude_size": "большой"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C7",
+      "category": "Множественные неоднозначности",
+      "description": "Несколько неоднозначностей в одном запросе",
+      "dialog": [
+        "нужно что-то для кухни",
+        "что-то красивое и стильное",
+        "а может для гостиной",
+        "что-нибудь интересное"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "should_ask_question": true,
+          "context_after": {
+            "room": "кухня"
+          },
+          "question_type": "product_clarification"
+        },
+        {
+          "step": 2,
+          "should_ask_question": true,
+          "question_type": "field_clarification",
+          "note": "Расплывчатый запрос требует уточнения"
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "room": "гостиная"
+          },
+          "note": "Изменение room"
+        },
+        {
+          "step": 4,
+          "should_ask_question": true,
+          "question_type": "product_clarification",
+          "note": "Снова расплывчатый запрос"
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "category": "Обработка вариаций и синонимов",
+      "description": "Различные формулировки одного и того же",
+      "dialog": [
+        "ищу подарок на день рождения",
+        "нужен презент для др",
+        "для именинника",
+        "на торжество"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "день рождения"
+          }
+        },
+        {
+          "step": 2,
+          "intent": "search_products",
+          "is_new_query": false,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "день рождения",
+            "note": "др = день рождения (синоним)"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "день рождения"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "день рождения",
+            "note": "торжество может быть синонимом"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C9",
+      "category": "Сложные вопросы после подтверждения",
+      "description": "Вопросы-уточнения после подтверждения характеристик",
+      "dialog": [
+        "ищу кружку",
+        "белая",
+        "да, все верно",
+        "а из какого материала?",
+        "фарфор"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "кружка",
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "кружка",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "ready_for_search": true,
+          "note": "Подтверждение, готов к поиску"
+        },
+        {
+          "step": 4,
+          "intent": "text_only",
+          "note": "Вопрос после подтверждения может быть text_only или уточнением"
+        },
+        {
+          "step": 5,
+          "is_clarification": true,
+          "context_after": {
+            "name": "кружка",
+            "category": "посуда",
+            "color": "белый",
+            "material": "фарфор"
+          },
+          "note": "Добавление материала после вопроса"
+        }
+      ]
+    },
+    {
+      "id": "C10",
+      "category": "Экстремальные многошаговые диалоги",
+      "description": "Очень длинный диалог с множественными изменениями",
+      "dialog": [
+        "хочу что-то для подарка",
+        "для свадьбы",
+        "посуда",
+        "белая",
+        "классическая",
+        "нет, лучше современная",
+        "на 6 персон",
+        "а может на 4",
+        "с золотой каемкой",
+        "нет, лучше без каемки"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "should_ask_question": true,
+          "context_after": {
+            "purpose": "подарочное"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 5,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический"
+          }
+        },
+        {
+          "step": 6,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "современный",
+            "exclude_style": "классический"
+          }
+        },
+        {
+          "step": 7,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "современный",
+            "quantity": "набор на 6 персон",
+            "exclude_style": "классический"
+          }
+        },
+        {
+          "step": 8,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "современный",
+            "quantity": "набор на 4 персоны",
+            "exclude_style": "классический"
+          }
+        },
+        {
+          "step": 9,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "современный",
+            "quantity": "набор на 4 персоны",
+            "design_details": "золотая каемка",
+            "exclude_style": "классический"
+          }
+        },
+        {
+          "step": 10,
+          "is_clarification": true,
+          "context_after": {
+            "purpose": "подарочное",
+            "occasion": "свадьба",
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "современный",
+            "quantity": "набор на 4 персоны",
+            "exclude_style": "классический",
+            "note": "Удаление design_details (золотая каемка)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "category": "Комбинированные неоднозначности",
+      "description": "Неоднозначность в сочетании с отрицанием и наследованием",
+      "dialog": [
+        "ищу что-то для кухни",
+        "белое",
+        "такой же поднос, но не белый",
+        "что-то еще красивое"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "should_ask_question": true,
+          "context_after": {
+            "room": "кухня"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "room": "кухня",
+            "color": "белый"
+          }
+        },
+        {
+          "step": 3,
+          "intent": "search_products",
+          "is_new_query": true,
+          "context_after": {
+            "name": "поднос",
+            "category": "посуда",
+            "room": "кухня",
+            "exclude_color": "белый",
+            "note": "Наследует room, но исключает color"
+          }
+        },
+        {
+          "step": 4,
+          "should_ask_question": true,
+          "question_type": "field_clarification",
+          "note": "Расплывчатый запрос требует уточнения"
+        }
+      ]
+    },
+    {
+      "id": "C12",
+      "category": "Сложные отрицания с множественными полями",
+      "description": "Отрицание нескольких характеристик одновременно",
+      "dialog": [
+        "хочу посуду",
+        "белая, классическая, для кухни",
+        "нет, не белая и не классическая",
+        "современная, для гостиной"
+      ],
+      "expected": [
+        {
+          "step": 1,
+          "intent": "search_products",
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда"
+          }
+        },
+        {
+          "step": 2,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "color": "белый",
+            "style": "классический",
+            "room": "кухня"
+          }
+        },
+        {
+          "step": 3,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "room": "кухня",
+            "exclude_color": "белый",
+            "exclude_style": "классический"
+          }
+        },
+        {
+          "step": 4,
+          "is_clarification": true,
+          "context_after": {
+            "name": "посуда",
+            "category": "посуда",
+            "style": "современный",
+            "room": "гостиная",
+            "exclude_color": "белый",
+            "exclude_style": "классический"
+          }
+        }
+      ]
+    }
+  ]
+}
+
