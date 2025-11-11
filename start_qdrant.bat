@@ -1,4 +1,5 @@
 @echo off
+setlocal enabledelayedexpansion
 echo ========================================
 echo Запуск Qdrant
 echo ========================================
@@ -14,9 +15,18 @@ if not exist "qdrant\qdrant.exe" (
     exit /b 1
 )
 
+REM Проверяем, не запущен ли уже Qdrant
+curl -s http://localhost:6333/health >nul 2>&1
+if !ERRORLEVEL! EQU 0 (
+    echo [INFO] Qdrant уже запущен на http://localhost:6333
+    echo        Dashboard: http://localhost:6333/dashboard
+    pause
+    exit /b 0
+)
+
 echo Запуск Qdrant...
 cd qdrant
-start cmd /k "echo Qdrant запущен. Для остановки закройте это окно. & echo. & qdrant.exe"
+start cmd /k "title Qdrant Server & echo ======================================== & echo Qdrant Server & echo ======================================== & echo. & echo Qdrant запущен. Для остановки закройте это окно. & echo. & echo Qdrant доступен по адресу: & echo   - Dashboard: http://localhost:6333/dashboard & echo   - API: http://localhost:6333 & echo   - Health: http://localhost:6333/health & echo. & qdrant.exe"
 cd ..
 
 timeout /t 2 /nobreak >nul

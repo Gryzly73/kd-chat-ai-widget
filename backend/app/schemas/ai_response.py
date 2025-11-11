@@ -23,6 +23,9 @@ class AIResponse(BaseModel):
     products_query: AIProductsQuery | None = Field(default=None)
     navigation: Dict[str, str | None] | None = Field(default=None)
     product_cards: List[ProductCard] | None = Field(default=None)
+    search_time: float | None = Field(default=None, description="Product search time in seconds")
+    vector_score: float | None = Field(default=None, description="Average vector search score")
+    bm25_score: float | None = Field(default=None, description="Average BM25 search score")
 
     class Config:
         orm_mode = True

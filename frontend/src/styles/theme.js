@@ -205,15 +205,15 @@ export const theme = {
     chat: {
       maxWidth: "90%",
       minWidth: "120px",
-      width: "420px",
-      height: "700px",
-      minHeight: "300px", // Added minHeight for adaptive sizing
-      maxHeight: "85vh", // Maximum height relative to viewport
-      idealHeight: "80vh", // Ideal height for large screens
-      headerHeight: "60px",
+      width: "380px", // Reduced from 420px
+      height: "500px", // Reduced from 700px - smaller window to see Q&A at once
+      minHeight: "250px", // Reduced from 300px
+      maxHeight: "70vh", // Reduced from 85vh
+      idealHeight: "65vh", // Reduced from 80vh
+      headerHeight: "50px", // Reduced from 60px
       inputMaxHeight: "120px",
       inputMinHeight: "20px",
-      messageMaxHeight: "480px",
+      messageMaxHeight: "350px", // Reduced from 480px
     },
 
     input: {

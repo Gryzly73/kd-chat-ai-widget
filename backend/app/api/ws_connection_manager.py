@@ -184,8 +184,22 @@ class ConnectionManager:
             return
 
         try:
+            # Check connection state before sending
             if websocket.client_state == WebSocketState.CONNECTED:
                 await websocket.send_text(message)
+            elif websocket.client_state == WebSocketState.DISCONNECTING:
+                # WebSocket is closing, queue message
+                session_id = self._find_session_for_connection(connection_id)
+                if session_id:
+                    self.pending_messages.setdefault(session_id, []).append(
+                        message
+                    )
+                    self._limit_pending_messages(session_id)
+                    logger.debug(
+                        "WebSocket disconnecting, queued message",
+                        session_id=session_id,
+                        connection_id=connection_id,
+                    )
             else:
                 # not really connected → move to queue
                 session_id = self._find_session_for_connection(connection_id)
@@ -199,7 +213,25 @@ class ConnectionManager:
                         "Connection not active, queued message",
                         session_id=session_id,
                         connection_id=connection_id,
+                        state=str(websocket.client_state),
                     )
+        except RuntimeError as e:
+            # Handle "Cannot call send once a close message has been sent" and similar errors
+            if "close" in str(e).lower() or "not connected" in str(e).lower():
+                session_id = self._find_session_for_connection(connection_id)
+                if session_id:
+                    self.disconnect(connection_id, session_id)
+                    self.pending_messages.setdefault(session_id, []).append(
+                        message
+                    )
+                    self._limit_pending_messages(session_id)
+                logger.debug(
+                    "WebSocket closed, queued message",
+                    connection_id=connection_id,
+                    error=str(e),
+                )
+            else:
+                raise
         except Exception as e:
             session_id = self._find_session_for_connection(connection_id)
             if session_id:

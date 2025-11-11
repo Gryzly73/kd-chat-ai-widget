@@ -38,6 +38,18 @@ async def websocket_handler(
     connection_id = f"{session_id}_{id(websocket)}"
     await manager.connect(websocket, connection_id, session_id)
 
+    # Determine search mode based on session_id suffix
+    search_mode = "mysql"  # Default mode
+    if session_id.endswith("_vector"):
+        search_mode = "vector"
+    elif session_id.endswith("_mysql"):
+        search_mode = "mysql"
+    
+    logger.info(
+        "WebSocket connection established",
+        extra={"session_id": session_id, "search_mode": search_mode},
+    )
+
     async def _run_ai_task(messages_for_ai: List[dict]) -> None:
         """Run AI orchestration and send result to session safely."""
         try:
@@ -47,7 +59,8 @@ async def websocket_handler(
             prompts: PromptFile = await get_prompts()
 
             payload = await generate_and_persist_ai(
-                db, session_id, messages_for_ai, prompts, mysql_db_provider()
+                db, session_id, messages_for_ai, prompts, mysql_db_provider(),
+                search_mode=search_mode
             )
 
             # Expect generate_and_persist_ai to return an AIResponse instance
@@ -75,8 +88,17 @@ async def websocket_handler(
                     for pc in product_cards
                 ]
 
+            # Get metrics from payload if available
+            metrics = {}
+            if hasattr(ai_resp, "search_time") and ai_resp.search_time is not None:
+                metrics["search_time"] = ai_resp.search_time
+            if hasattr(ai_resp, "vector_score") and ai_resp.vector_score is not None:
+                metrics["vector_score"] = ai_resp.vector_score
+            if hasattr(ai_resp, "bm25_score") and ai_resp.bm25_score is not None:
+                metrics["bm25_score"] = ai_resp.bm25_score
+            
             msg = format_ai_message(
-                ai_text, session_id, product_cards_out, navigation
+                ai_text, session_id, product_cards_out, navigation, metrics=metrics
             )
             await send_session_message(session_id, msg)
 
@@ -174,6 +196,12 @@ async def websocket_handler(
                     continue
 
                 if ws_message.type == "user_message" and ws_message.content:
+                    logger.info(
+                        "Received user message",
+                        session_id=session_id,
+                        content_length=len(ws_message.content),
+                        search_mode=search_mode,
+                    )
 
                     # ### DO NOT CANCEL ANY EXISTING AI TASK FOR THIS SESSION
                     # ### Cancel any existing AI task for this session
@@ -190,6 +218,13 @@ async def websocket_handler(
 
                     messages_for_ai = await chat_service.get_messages_for_ai(
                         db, session_id, limit=10
+                    )
+
+                    logger.info(
+                        "Starting AI task",
+                        session_id=session_id,
+                        messages_count=len(messages_for_ai),
+                        search_mode=search_mode,
                     )
 
                     # Create and track AI task
@@ -224,13 +259,16 @@ async def websocket_handler(
 
             except asyncio.TimeoutError:
                 # Send ping to check if connection is still alive
+                # FastAPI WebSocket doesn't have ping() method, use text message instead
                 try:
                     if websocket.client_state == WebSocketState.CONNECTED:
-                        await websocket.ping()
+                        await websocket.send_text("__ping__")
                         logger.debug(
                             "Sent ping to check connection",
                             session_id=session_id,
                         )
+                        # Continue loop to wait for __pong__ response
+                        continue
                 except Exception as e:
                     logger.info(
                         "Connection lost during ping",

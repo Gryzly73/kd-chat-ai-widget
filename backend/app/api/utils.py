@@ -28,13 +28,18 @@ def format_ai_message(
     session_id: str,
     product_cards: List[ProductCard] | None = None,
     navigation_info: Dict[str, str] | None = None,
+    metrics: Dict[str, Any] | None = None,
 ) -> WebSocketMessage:
     """Create standardized ai_response WebSocketMessage payload."""
+    metadata = {"streaming": False, "complete": True}
+    if metrics:
+        metadata.update(metrics)
+    
     return WebSocketMessage(
         type="ai_response",
         content=text,
         session_id=session_id,
-        message_metadata={"streaming": False, "complete": True},
+        message_metadata=metadata,
         product_cards=product_cards if product_cards else None,
         navigation_info=navigation_info if navigation_info else None,
     )

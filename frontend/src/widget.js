@@ -39,11 +39,13 @@ export function initChatWidget(containerId, sessionId = null, options = {}) {
   const defaultOptions = {
     backendUrl: getBackendUrl(),
     apiVersion: getConfig("api.version"),
-    position: getConfig("widget.position"),
+    position: options.position || getConfig("widget.position") || "fixed",
     theme: getConfig("widget.theme"),
     language: getConfig("widget.language"),
     onError: (err) => console.error("Chat widget error:", err),
     autoRetry: getConfig("widget.autoRetry"),
+    onMessage: null, // Callback for message events
+    defaultOpen: null, // If null, use localStorage; if true/false, use that value
   };
 
   const config = { ...defaultOptions, ...options };
@@ -67,6 +69,9 @@ export function initChatWidget(containerId, sessionId = null, options = {}) {
           apiVersion: config.apiVersion,
           onError: config.onError,
           autoRetry: config.autoRetry,
+          onMessage: config.onMessage,
+          position: config.position,
+          defaultOpen: config.defaultOpen,
           ...config,
         })
       )
@@ -92,6 +97,7 @@ export function initChatWidget(containerId, sessionId = null, options = {}) {
 // Export object for UMD build
 const ChatAIWidget = {
   init: initChatWidget,
+  initChatWidget: initChatWidget, // Alias for compatibility
   setCookie,
   getCookie,
   generateSessionId,

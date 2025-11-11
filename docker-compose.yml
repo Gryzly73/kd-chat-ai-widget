@@ -46,6 +46,24 @@ services:
       timeout: 5s
       retries: 5
 
+  # Qdrant vector database (optional, for vector search)
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+    networks:
+      - chat_kd_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:6333/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # React frontend development (dev) and production build (prod via Dockerfile.prod)
   chat_frontend:
     build:
@@ -68,6 +86,7 @@ services:
 
 volumes:
   postgres_data:
+  qdrant_storage:
 
 networks:
   chat_kd_network:

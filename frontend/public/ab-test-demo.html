@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A/B Testing: MySQL vs Vector Search</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
+          sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .ab-test-container {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        max-width: 1800px;
+        margin: 0 auto;
+        min-height: calc(100vh - 40px);
+      }
+
+      .chat-panel {
+        display: flex;
+        flex-direction: column;
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        overflow: visible; /* Changed from hidden to allow input field visibility */
+      }
+
+      .chat-panel.mysql {
+        border-top: 4px solid #3498db;
+      }
+
+      .chat-panel.vector {
+        border-top: 4px solid #e74c3c;
+      }
+
+      .chat-panel h2 {
+        margin-bottom: 15px;
+        font-size: 1.5rem;
+        color: #333;
+      }
+
+      .chat-panel.mysql h2 {
+        color: #3498db;
+      }
+
+      .chat-panel.vector h2 {
+        color: #e74c3c;
+      }
+
+      .widget-container {
+        flex: 1;
+        min-height: 450px; /* Ensure enough space for widget */
+        max-height: 550px; /* Limit max height to leave space for metrics */
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        overflow: visible; /* Allow input field to be visible */
+        margin-bottom: 15px;
+        position: relative; /* Ensure proper positioning */
+        display: flex; /* Use flex to contain widget properly */
+        flex-direction: column;
+      }
+
+      .metrics-panel {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        border: 1px solid #e0e0e0;
+      }
+
+      .metrics-panel h3 {
+        margin-bottom: 10px;
+        font-size: 1.1rem;
+        color: #333;
+      }
+
+      .metric-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #e0e0e0;
+      }
+
+      .metric-item:last-child {
+        border-bottom: none;
+      }
+
+      .metric-label {
+        font-weight: 500;
+        color: #666;
+      }
+
+      .metric-value {
+        font-weight: 600;
+        color: #333;
+      }
+
+      .comparison-panel {
+        grid-column: 1 / -1;
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin-top: 20px;
+      }
+
+      .comparison-panel h2 {
+        margin-bottom: 15px;
+        color: #333;
+      }
+
+      .comparison-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+      }
+
+      .comparison-item {
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        text-align: center;
+      }
+
+      .comparison-item .label {
+        font-size: 0.9rem;
+        color: #666;
+        margin-bottom: 5px;
+      }
+
+      .comparison-item .value {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #333;
+      }
+
+      .comparison-item .diff {
+        font-size: 0.85rem;
+        margin-top: 5px;
+        color: #666;
+      }
+
+      .comparison-item .diff.positive {
+        color: #27ae60;
+      }
+
+      .comparison-item .diff.negative {
+        color: #e74c3c;
+      }
+
+      @media (max-width: 1200px) {
+        .ab-test-container {
+          grid-template-columns: 1fr;
+          height: auto;
+        }
+
+        .widget-container {
+          min-height: 500px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ab-test-container">
+      <!-- MySQL Chat Panel -->
+      <div class="chat-panel mysql">
+        <h2>🔵 MySQL Search (Old)</h2>
+        <div id="mysql-chat-widget" class="widget-container"></div>
+        <div id="mysql-metrics" class="metrics-panel">
+          <h3>📊 Metrics</h3>
+          <div class="metric-item">
+            <span class="metric-label">Messages:</span>
+            <span class="metric-value" id="mysql-message-count">0</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Products Found:</span>
+            <span class="metric-value" id="mysql-products-count">0</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Avg Search Time:</span>
+            <span class="metric-value" id="mysql-search-time">-</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Total Products:</span>
+            <span class="metric-value" id="mysql-total-products">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vector Chat Panel -->
+      <div class="chat-panel vector">
+        <h2>🔴 Vector Search (New)</h2>
+        <div id="vector-chat-widget" class="widget-container"></div>
+        <div id="vector-metrics" class="metrics-panel">
+          <h3>📊 Metrics</h3>
+          <div class="metric-item">
+            <span class="metric-label">Messages:</span>
+            <span class="metric-value" id="vector-message-count">0</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Products Found:</span>
+            <span class="metric-value" id="vector-products-count">0</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Avg Search Time:</span>
+            <span class="metric-value" id="vector-search-time">-</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Avg Vector Score:</span>
+            <span class="metric-value" id="vector-score">-</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Avg BM25 Score:</span>
+            <span class="metric-value" id="bm25-score">-</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Total Products:</span>
+            <span class="metric-value" id="vector-total-products">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparison Panel -->
+      <div class="comparison-panel">
+        <h2>📈 Comparison</h2>
+        <div class="comparison-grid">
+          <div class="comparison-item">
+            <div class="label">Response Time Diff</div>
+            <div class="value" id="comparison-response-time">-</div>
+            <div class="diff" id="comparison-response-time-diff"></div>
+          </div>
+          <div class="comparison-item">
+            <div class="label">Products Found Diff</div>
+            <div class="value" id="comparison-products">-</div>
+            <div class="diff" id="comparison-products-diff"></div>
+          </div>
+          <div class="comparison-item">
+            <div class="label">Search Speed</div>
+            <div class="value" id="comparison-speed">-</div>
+            <div class="diff" id="comparison-speed-diff"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Load the widget -->
+    <script src="../dist/chat-widget.js"></script>
+    <script>
+      // Generate unique session IDs
+      const baseSessionId = `ab_test_${Date.now()}_${Math.random()
+        .toString(36)
+        .substr(2, 9)}`;
+      const mysqlSessionId = `${baseSessionId}_mysql`;
+      const vectorSessionId = `${baseSessionId}_vector`;
+
+      // Metrics storage
+      const mysqlMetrics = {
+        messageCount: 0,
+        searchTimes: [],
+        productsFound: [],
+        totalProducts: 0,
+      };
+
+      const vectorMetrics = {
+        messageCount: 0,
+        searchTimes: [],
+        productsFound: [],
+        vectorScores: [],
+        bm25Scores: [],
+        totalProducts: 0,
+      };
+
+      // Update metrics display
+      function updateMySQLMetrics(data) {
+        console.log("MySQL metrics data:", data); // Debug log
+        
+        // Data comes in format: { type: "ai_response", metadata: { search_time, ... }, product_cards: [...] }
+        const metadata = data.metadata || {};
+        const searchTime = metadata.search_time;
+        const productCards = data.product_cards || [];
+        
+        if (searchTime !== undefined && searchTime !== null) {
+          mysqlMetrics.searchTimes.push(searchTime);
+        }
+        if (productCards && productCards.length > 0) {
+          mysqlMetrics.productsFound.push(productCards.length);
+          mysqlMetrics.totalProducts += productCards.length;
+        }
+        updateMetricsDisplay("mysql", mysqlMetrics);
+        updateComparison();
+      }
+
+      function updateVectorMetrics(data) {
+        console.log("Vector metrics data:", data); // Debug log
+        
+        // Data comes in format: { type: "ai_response", metadata: { search_time, vector_score, bm25_score, ... }, product_cards: [...] }
+        const metadata = data.metadata || {};
+        const searchTime = metadata.search_time;
+        const vectorScore = metadata.vector_score;
+        const bm25Score = metadata.bm25_score;
+        const productCards = data.product_cards || [];
+        
+        if (searchTime !== undefined && searchTime !== null) {
+          vectorMetrics.searchTimes.push(searchTime);
+        }
+        if (vectorScore !== undefined && vectorScore !== null) {
+          vectorMetrics.vectorScores.push(vectorScore);
+        }
+        if (bm25Score !== undefined && bm25Score !== null) {
+          vectorMetrics.bm25Scores.push(bm25Score);
+        }
+        if (productCards && productCards.length > 0) {
+          vectorMetrics.productsFound.push(productCards.length);
+          vectorMetrics.totalProducts += productCards.length;
+        }
+        updateMetricsDisplay("vector", vectorMetrics);
+        updateComparison();
+      }
+
+      function updateMetricsDisplay(type, metrics) {
+        const prefix = type === "mysql" ? "mysql" : "vector";
+
+        document.getElementById(`${prefix}-message-count`).textContent =
+          metrics.messageCount;
+
+        document.getElementById(`${prefix}-total-products`).textContent =
+          metrics.totalProducts;
+
+        if (metrics.productsFound.length > 0) {
+          const avgProducts =
+            metrics.productsFound.reduce((a, b) => a + b, 0) /
+            metrics.productsFound.length;
+          document.getElementById(`${prefix}-products-count`).textContent =
+            avgProducts.toFixed(1);
+        }
+
+        if (metrics.searchTimes.length > 0) {
+          const avgTime =
+            metrics.searchTimes.reduce((a, b) => a + b, 0) /
+            metrics.searchTimes.length;
+          document.getElementById(`${prefix}-search-time`).textContent =
+            `${avgTime.toFixed(3)}s`;
+        }
+
+        if (type === "vector") {
+          if (metrics.vectorScores.length > 0) {
+            const avgScore =
+              metrics.vectorScores.reduce((a, b) => a + b, 0) /
+              metrics.vectorScores.length;
+            document.getElementById("vector-score").textContent =
+              avgScore.toFixed(3);
+          }
+          if (metrics.bm25Scores.length > 0) {
+            const avgScore =
+              metrics.bm25Scores.reduce((a, b) => a + b, 0) /
+              metrics.bm25Scores.length;
+            document.getElementById("bm25-score").textContent =
+              avgScore.toFixed(3);
+          }
+        }
+      }
+
+      function updateComparison() {
+        // Response time comparison
+        if (
+          mysqlMetrics.searchTimes.length > 0 &&
+          vectorMetrics.searchTimes.length > 0
+        ) {
+          const mysqlAvg =
+            mysqlMetrics.searchTimes.reduce((a, b) => a + b, 0) /
+            mysqlMetrics.searchTimes.length;
+          const vectorAvg =
+            vectorMetrics.searchTimes.reduce((a, b) => a + b, 0) /
+            vectorMetrics.searchTimes.length;
+          const diff = vectorAvg - mysqlAvg;
+          const diffPercent = ((diff / mysqlAvg) * 100).toFixed(1);
+
+          document.getElementById("comparison-response-time").textContent =
+            `${diff > 0 ? "+" : ""}${diff.toFixed(3)}s`;
+          const diffEl = document.getElementById(
+            "comparison-response-time-diff"
+          );
+          diffEl.textContent = `${diffPercent > 0 ? "+" : ""}${diffPercent}%`;
+          diffEl.className = `diff ${diff > 0 ? "negative" : "positive"}`;
+        }
+
+        // Products comparison
+        if (
+          mysqlMetrics.productsFound.length > 0 &&
+          vectorMetrics.productsFound.length > 0
+        ) {
+          const mysqlAvg =
+            mysqlMetrics.productsFound.reduce((a, b) => a + b, 0) /
+            mysqlMetrics.productsFound.length;
+          const vectorAvg =
+            vectorMetrics.productsFound.reduce((a, b) => a + b, 0) /
+            vectorMetrics.productsFound.length;
+          const diff = vectorAvg - mysqlAvg;
+
+          document.getElementById("comparison-products").textContent =
+            `${diff > 0 ? "+" : ""}${diff.toFixed(1)}`;
+          const diffEl = document.getElementById("comparison-products-diff");
+          diffEl.textContent = `MySQL: ${mysqlAvg.toFixed(1)}, Vector: ${vectorAvg.toFixed(
+            1
+          )}`;
+          diffEl.className = `diff ${diff > 0 ? "positive" : "negative"}`;
+        }
+
+        // Speed comparison (inverse of time)
+        if (
+          mysqlMetrics.searchTimes.length > 0 &&
+          vectorMetrics.searchTimes.length > 0
+        ) {
+          const mysqlAvg =
+            mysqlMetrics.searchTimes.reduce((a, b) => a + b, 0) /
+            mysqlMetrics.searchTimes.length;
+          const vectorAvg =
+            vectorMetrics.searchTimes.reduce((a, b) => a + b, 0) /
+            vectorMetrics.searchTimes.length;
+          const mysqlSpeed = 1 / mysqlAvg;
+          const vectorSpeed = 1 / vectorAvg;
+          const speedDiff = ((vectorSpeed - mysqlSpeed) / mysqlSpeed) * 100;
+
+          document.getElementById("comparison-speed").textContent =
+            `${speedDiff > 0 ? "+" : ""}${speedDiff.toFixed(1)}%`;
+          const diffEl = document.getElementById("comparison-speed-diff");
+          diffEl.textContent = `Faster: ${speedDiff > 0 ? "Vector" : "MySQL"}`;
+          diffEl.className = `diff ${speedDiff > 0 ? "positive" : "negative"}`;
+        }
+      }
+
+      // Initialize MySQL chat
+      function initMySQLChat() {
+        if (typeof ChatAIWidget === "undefined") {
+          console.error("ChatAIWidget not loaded");
+          return;
+        }
+
+        const mysqlWidget = ChatAIWidget.initChatWidget(
+          "mysql-chat-widget",
+          mysqlSessionId,
+          {
+            backendUrl: "ws://localhost:8000/api/v1",  // Direct connection to Backend (no Nginx)
+            autoRetry: true,
+            position: "relative", // Use relative positioning for A/B test
+            defaultOpen: true, // Auto-open for A/B test
+            onError: (error) => {
+              console.error("MySQL chat error:", error);
+            },
+            onMessage: (data) => {
+              if (data && data.type === "ai_response") {
+                mysqlMetrics.messageCount++;
+                updateMySQLMetrics(data);
+              }
+            },
+          }
+        );
+
+        console.log("MySQL chat initialized with session:", mysqlSessionId);
+      }
+
+      // Initialize Vector chat
+      function initVectorChat() {
+        if (typeof ChatAIWidget === "undefined") {
+          console.error("ChatAIWidget not loaded");
+          return;
+        }
+
+        const vectorWidget = ChatAIWidget.initChatWidget(
+          "vector-chat-widget",
+          vectorSessionId,
+          {
+            backendUrl: "ws://localhost:8000/api/v1",  // Direct connection to Backend (no Nginx)
+            autoRetry: true,
+            position: "relative", // Use relative positioning for A/B test
+            defaultOpen: true, // Auto-open for A/B test
+            onError: (error) => {
+              console.error("Vector chat error:", error);
+            },
+            onMessage: (data) => {
+              if (data && data.type === "ai_response") {
+                vectorMetrics.messageCount++;
+                updateVectorMetrics(data);
+              }
+            },
+          }
+        );
+
+        console.log("Vector chat initialized with session:", vectorSessionId);
+      }
+
+      // Wait for widget to load
+      function initWidgets() {
+        if (typeof ChatAIWidget === "undefined") {
+          setTimeout(initWidgets, 100);
+          return;
+        }
+
+        initMySQLChat();
+        initVectorChat();
+      }
+
+      // Initialize when page loads
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initWidgets);
+      } else {
+        initWidgets();
+      }
+    </script>
+  </body>
+</html>
+

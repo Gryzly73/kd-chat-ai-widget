@@ -258,7 +258,7 @@
     <div id="chat-widget"></div>
 
     <!-- Load the widget -->
-    <script src="chat-widget.js"></script>
+    <script src="../dist/chat-widget.js"></script>
     <script>
       // Initialize the widget
       console.log("Initializing chat widget...");
@@ -274,7 +274,7 @@
         }
 
         const widget = ChatAIWidget.initChatWidget("chat-widget", null, {
-          backendUrl: "ws://localhost:8000/api/v1",
+          backendUrl: "ws://localhost:8000/api/v1",  // Direct connection to Backend (no Nginx)
           autoRetry: true,
           onError: (error) => {
             console.error("Widget error:", error);

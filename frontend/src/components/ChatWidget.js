@@ -14,9 +14,24 @@ import { useErrorHandler } from "../hooks/useErrorHandler";
 import { useUserActivityTracking } from "../hooks/useEventListeners";
 
 const WidgetContainer = styled.div`
-  position: fixed;
-  bottom: ${(props) => props.theme.spacing.xl};
-  right: ${(props) => props.theme.spacing.xl};
+  position: ${(props) => props.position || "fixed"};
+  ${(props) => {
+    if (props.position === "fixed") {
+      return `
+        bottom: ${props.theme.spacing.xl};
+        right: ${props.theme.spacing.xl};
+      `;
+    } else if (props.position === "relative" || props.position === "absolute") {
+      return `
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        display: flex;
+        flex-direction: column;
+      `;
+    }
+    return "";
+  }}
   z-index: ${(props) => props.theme.zIndex.widget};
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
     sans-serif;
@@ -34,10 +49,18 @@ const ChatWidget = ({
   apiVersion = "v1",
   onError,
   autoRetry = true,
+  onMessage = null, // Callback for message events
+  position = "fixed", // Position: "fixed", "relative", or "absolute"
+  defaultOpen = null, // If null, use localStorage; if true/false, use that value
 }) => {
   const OPEN_STATE_KEY = `chat_widget_open_${providedSessionId || "default"}`;
 
   const [isOpen, setIsOpen] = useState(() => {
+    // If defaultOpen is explicitly set, use it
+    if (defaultOpen !== null) {
+      return defaultOpen;
+    }
+    // Otherwise, use localStorage
     try {
       const raw = window.localStorage.getItem(OPEN_STATE_KEY);
       if (raw === null) return false;
@@ -176,6 +199,15 @@ const ChatWidget = ({
     (message) => {
       try {
         const data = JSON.parse(message.data);
+
+        // Call onMessage callback if provided
+        if (onMessage && data) {
+          try {
+            onMessage(data);
+          } catch (err) {
+            console.warn("Error in onMessage callback:", err);
+          }
+        }
 
         switch (data.type) {
           case "connection":
@@ -325,6 +357,7 @@ const ChatWidget = ({
       handleWebSocketError,
       stableOnMessageSent,
       stableOnMessageQueued,
+      onMessage,
     ]
   );
 
@@ -450,7 +483,7 @@ const ChatWidget = ({
   }, [isOpen, OPEN_STATE_KEY]);
 
   return (
-    <WidgetContainer>
+    <WidgetContainer position={position}>
       {isOpen && (
         <>
           {shouldShowError && (

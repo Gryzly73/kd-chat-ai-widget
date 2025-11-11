@@ -76,11 +76,13 @@ class AIRequestHandler:
         product_service: ProductService,
         prompts: PromptFile,
         messages_for_ai: List[Dict[str, Any]],
+        search_mode: str = "mysql",
     ):
         self.ai_service = ai_service
         self.product_service = product_service
         self.prompts = prompts
         self.messages_for_ai = messages_for_ai
+        self.search_mode = search_mode
 
     async def handle_search_products(
         self, slots: Dict[str, Any]
@@ -344,12 +346,21 @@ class AIRequestHandler:
         self,
         products_query: Any,
         mysql_db_provider: Optional[Callable[[], AsyncGenerator]],
-    ) -> List[ProductCard]:
-        """Run product search using provided mysql_db_provider and product_service."""
+    ) -> tuple[List[ProductCard], Optional[float], Optional[float], Optional[float]]:
+        """
+        Run product search using provided mysql_db_provider and product_service.
+        
+        Returns:
+            Tuple of (product_cards, search_time, vector_score, bm25_score)
+        """
 
         product_cards: List[ProductCard] = []
+        search_time = None
+        vector_score = None
+        bm25_score = None
+        
         if not products_query or not mysql_db_provider:
-            return product_cards
+            return product_cards, search_time, vector_score, bm25_score
 
         try:
             if hasattr(products_query, "model_dump"):
@@ -357,51 +368,86 @@ class AIRequestHandler:
 
             logger.info(
                 "Performing product search",
-                extra={"products_query": products_query},
+                extra={"products_query": products_query, "search_mode": self.search_mode},
             )
 
-            async for mysql_db in mysql_db_provider():
-                logger.debug(
-                    "Calling product_service.search_products",
-                    extra={"query": products_query},
-                )
-                product_cards = await self.product_service.search_products(
-                    mysql_db, products_query
-                )
-                if not product_cards:
-                    fallback_keywords = None
-                    if isinstance(products_query, dict):
-                        fallback_keywords = products_query.get("keywords")
-                    elif isinstance(products_query, str):
-                        fallback_keywords = products_query
-
-                    if fallback_keywords:
+            # Use vector search if search_mode is "vector"
+            if self.search_mode == "vector":
+                try:
+                    from app.services.vector_product_service import vector_product_service
+                    
+                    product_cards, search_time, vector_score, bm25_score = (
+                        await vector_product_service.search_products(
+                            products_query, mysql_db_provider
+                        )
+                    )
+                    
+                    if not product_cards:
+                        # Fallback to MySQL search if vector search returns no results
                         logger.info(
-                            "No products found, trying fallback keyword search",
-                            extra={"keywords": fallback_keywords},
+                            "Vector search returned no results, falling back to MySQL search",
+                            extra={"query": products_query},
                         )
-                        fallback_params = {
-                            "keywords": fallback_keywords,
-                            "limit": (
-                                products_query.get("limit")
-                                if isinstance(products_query, dict)
-                                else None
-                            ),
-                        }
-                        # Preserve color filter in fallback if originally requested
-                        if (
-                            isinstance(products_query, dict)
-                            and products_query.get("color") is not None
-                        ):
-                            fallback_params["color"] = products_query.get(
-                                "color"
+                        async for mysql_db in mysql_db_provider():
+                            product_cards = await self.product_service.search_products(
+                                mysql_db, products_query
                             )
-                        product_cards = (
-                            await self.product_service.search_products(
-                                mysql_db, fallback_params
-                            )
+                            break
+                except Exception as e:
+                    logger.warning(
+                        f"Vector search failed, falling back to MySQL search: {e}",
+                        extra={"query": products_query},
+                    )
+                    # Fallback to MySQL search
+                    async for mysql_db in mysql_db_provider():
+                        product_cards = await self.product_service.search_products(
+                            mysql_db, products_query
                         )
-                break
+                        break
+            else:
+                # Use MySQL search (default)
+                async for mysql_db in mysql_db_provider():
+                    logger.debug(
+                        "Calling product_service.search_products",
+                        extra={"query": products_query},
+                    )
+                    product_cards = await self.product_service.search_products(
+                        mysql_db, products_query
+                    )
+                    if not product_cards:
+                        fallback_keywords = None
+                        if isinstance(products_query, dict):
+                            fallback_keywords = products_query.get("keywords")
+                        elif isinstance(products_query, str):
+                            fallback_keywords = products_query
+
+                        if fallback_keywords:
+                            logger.info(
+                                "No products found, trying fallback keyword search",
+                                extra={"keywords": fallback_keywords},
+                            )
+                            fallback_params = {
+                                "keywords": fallback_keywords,
+                                "limit": (
+                                    products_query.get("limit")
+                                    if isinstance(products_query, dict)
+                                    else None
+                                ),
+                            }
+                            # Preserve color filter in fallback if originally requested
+                            if (
+                                isinstance(products_query, dict)
+                                and products_query.get("color") is not None
+                            ):
+                                fallback_params["color"] = products_query.get(
+                                    "color"
+                                )
+                            product_cards = (
+                                await self.product_service.search_products(
+                                    mysql_db, fallback_params
+                                )
+                            )
+                    break
         except Exception as exc:
             logger.exception(
                 "Product search failed, continuing without products",
@@ -409,7 +455,7 @@ class AIRequestHandler:
             )
             product_cards = []
 
-        return product_cards
+        return product_cards, search_time, vector_score, bm25_score
 
 
 async def generate_and_persist_ai(
@@ -421,6 +467,7 @@ async def generate_and_persist_ai(
     ai_service=default_ai_service,
     product_service=default_product_service,
     chat_service=default_chat_service,
+    search_mode: str = "mysql",
 ) -> AIResponse:
     """Generate AI response, search products if requested, persist assistant message and return AIResponse.
 
@@ -478,7 +525,7 @@ async def generate_and_persist_ai(
     # If classifier_result is valid and confident, handle accordingly
     full_response = None
     handler = AIRequestHandler(
-        ai_service, product_service, prompts, messages_for_ai
+        ai_service, product_service, prompts, messages_for_ai, search_mode=search_mode
     )
     if class_res and (class_res.confidence or 0) >= 0.8:
         intent = class_res.intent
@@ -520,17 +567,34 @@ async def generate_and_persist_ai(
         raise RuntimeError("AI response generation failed or returned no text")
 
     # Optionally perform product search using provided mysql_db_provider
+    import time
+    search_start_time = time.time()
+    
+    search_time = None
+    vector_score = None
+    bm25_score = None
+    
     if products_query and mysql_db_provider:
-        product_cards = await handler.perform_product_search(
+        product_cards, search_time, vector_score, bm25_score = await handler.perform_product_search(
             products_query, mysql_db_provider
         )
+        # If search_time was not provided by the search method, calculate it
+        if search_time is None:
+            search_time = time.time() - search_start_time if products_query else None
+    else:
+        product_cards = []
 
     # If a product query was requested but no products were found,
     # override assistant text with a user-friendly fallback message.
     if products_query and not product_cards:
         ai_text_response = "К сожалению, по Вашему запросу ничего не найдено.\nПопробуйте переформулировать запрос."
 
-    message_metadata = {"generated_by": settings.ai.provider}
+    message_metadata = {
+        "generated_by": settings.ai.provider,
+        "search_mode": search_mode,
+    }
+    if search_time:
+        message_metadata["search_time"] = search_time
     if products_query:
         message_metadata["products_query"] = products_query
     # If navigation_info is a list (list_sections), include it in metadata
@@ -563,6 +627,9 @@ async def generate_and_persist_ai(
         products_query=products_query,
         navigation=nav_for_airesponse,
         product_cards=product_cards if product_cards else None,
+        search_time=search_time,
+        vector_score=vector_score,
+        bm25_score=bm25_score,
     )
-
+    
     return ai_response
