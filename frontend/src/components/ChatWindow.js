@@ -119,6 +119,7 @@ const ChatWindow = React.memo(
   ({
     messages,
     onSendMessage,
+    onStartSearch,
     onClose,
     onClearHistory,
     isTyping,
@@ -191,6 +192,7 @@ const ChatWindow = React.memo(
             isTyping={isTyping}
             messagesEndRef={messagesEndRef}
             onSendMessage={onSendMessage}
+            onStartSearch={onStartSearch}
             isOpen={isOpen}
           />
           <MessageInput

@@ -43,3 +43,43 @@ def format_ai_message(
         product_cards=product_cards if product_cards else None,
         navigation_info=navigation_info if navigation_info else None,
     )
+
+
+def format_dialog_extraction_message(
+    result: Dict[str, Any], session_id: str
+) -> WebSocketMessage:
+    """Format dialog extraction result as WebSocketMessage."""
+    result_type = result.get("type", "unknown")
+    message = result.get("message", "")
+    extracted_fields = result.get("extracted_fields", {})
+    show_search_button = result.get("show_search_button", False)
+    
+    # Build metadata
+    metadata = {
+        "streaming": False,
+        "complete": True,
+        "dialog_extraction_type": result_type,
+        "show_search_button": show_search_button,
+    }
+    
+    # Add extracted fields to metadata
+    if extracted_fields:
+        metadata["extracted_fields"] = extracted_fields
+    
+    # Format message with extracted fields if available
+    if extracted_fields and result_type in ["ready_for_search", "confirmation"]:
+        # Add formatted fields to message
+        filled_fields = {k: v for k, v in extracted_fields.items() if v and v.strip()}
+        if filled_fields:
+            fields_text = "\n\nНайденные характеристики:\n"
+            for key, value in filled_fields.items():
+                if not key.startswith("exclude_"):
+                    fields_text += f"  • {key}: {value}\n"
+            message += fields_text
+    
+    return WebSocketMessage(
+        type="dialog_extraction_response",
+        content=message,
+        session_id=session_id,
+        message_metadata=metadata,
+    )

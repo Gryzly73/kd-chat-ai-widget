@@ -41,7 +41,7 @@ async def websocket_handler(
     # Determine search mode based on session_id suffix
     search_mode = "mysql"  # Default mode
     if session_id.endswith("_vector"):
-        search_mode = "vector"
+        search_mode = "dialog_extraction"  # Changed from "vector" to "dialog_extraction"
     elif session_id.endswith("_mysql"):
         search_mode = "mysql"
     
@@ -216,22 +216,81 @@ async def websocket_handler(
                         db, session_id, user_message
                     )
 
-                    messages_for_ai = await chat_service.get_messages_for_ai(
-                        db, session_id, limit=10
-                    )
+                    # Handle dialog_extraction mode differently
+                    if search_mode == "dialog_extraction":
+                        from app.services.dialog_extraction import dialog_extraction_service
+                        
+                        # Process message through dialog extraction service
+                        result = await dialog_extraction_service.process_message(
+                            session_id, ws_message.content
+                        )
+                        
+                        # Format and send response
+                        from app.api.utils import format_dialog_extraction_message
+                        msg = format_dialog_extraction_message(
+                            result, session_id
+                        )
+                        await send_session_message(session_id, msg)
+                    else:
+                        # Original flow for mysql/vector modes
+                        messages_for_ai = await chat_service.get_messages_for_ai(
+                            db, session_id, limit=10
+                        )
 
-                    logger.info(
-                        "Starting AI task",
-                        session_id=session_id,
-                        messages_count=len(messages_for_ai),
-                        search_mode=search_mode,
-                    )
+                        logger.info(
+                            "Starting AI task",
+                            session_id=session_id,
+                            messages_count=len(messages_for_ai),
+                            search_mode=search_mode,
+                        )
 
-                    # Create and track AI task
-                    ai_task = asyncio.create_task(
-                        _run_ai_task(messages_for_ai)
-                    )
-                    manager.active_ai_tasks[session_id] = ai_task
+                        # Create and track AI task
+                        ai_task = asyncio.create_task(
+                            _run_ai_task(messages_for_ai)
+                        )
+                        manager.active_ai_tasks[session_id] = ai_task
+
+                elif ws_message.type == "start_search":
+                    # Handle explicit search command for dialog_extraction mode
+                    if search_mode == "dialog_extraction":
+                        from app.services.dialog_extraction import dialog_extraction_service
+                        from app.api.utils import format_ai_message
+                        
+                        # Perform search with accumulated characteristics
+                        product_cards, search_time, vector_score, bm25_score = (
+                            await dialog_extraction_service.perform_search(session_id)
+                        )
+                        
+                        # Convert product_cards to serializable dicts
+                        product_cards_out = None
+                        if product_cards:
+                            product_cards_out = [
+                                pc.model_dump() if hasattr(pc, "model_dump") else pc
+                                for pc in product_cards
+                            ]
+                        
+                        # Get metrics
+                        metrics = {}
+                        if search_time is not None:
+                            metrics["search_time"] = search_time
+                        if vector_score is not None:
+                            metrics["vector_score"] = vector_score
+                        if bm25_score is not None:
+                            metrics["bm25_score"] = bm25_score
+                        
+                        # Format response
+                        response_text = "Результаты поиска по введенным параметрам:"
+                        if not product_cards:
+                            response_text = "К сожалению, по Вашему запросу ничего не найдено.\nПопробуйте переформулировать запрос."
+                        
+                        msg = format_ai_message(
+                            response_text, session_id, product_cards_out, None, metrics=metrics
+                        )
+                        await send_session_message(session_id, msg)
+                    else:
+                        await send_session_error(
+                            session_id, "start_search command only available in dialog_extraction mode"
+                        )
 
                 elif ws_message.type == "reconnect":
                     # Keep existing AI tasks running across reconnects

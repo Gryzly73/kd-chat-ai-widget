@@ -293,6 +293,25 @@ const ChatWidget = ({
               clearTypingTimeout();
             }
             break;
+          case "dialog_extraction_response":
+            // Handle dialog extraction response with extracted fields and search button
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: uuidv4(),
+                type: "dialog_extraction_response",
+                content: data.content || "",
+                timestamp: new Date(),
+                isStreaming: false,
+                interrupted: false,
+                message_metadata: data.message_metadata || {},
+                product_cards: data.product_cards || null,
+                navigation_info: data.navigation_info || null,
+              },
+            ]);
+            setIsTyping(false);
+            clearTypingTimeout();
+            break;
           case "error":
             const errorData = {
               id: uuidv4(),
@@ -427,6 +446,36 @@ const ChatWidget = ({
     ]
   );
 
+  // Handle start search command for dialog extraction
+  const handleStartSearch = useCallback(() => {
+    console.log("Starting search with accumulated characteristics");
+
+    // Prepare start_search command
+    const searchCommand = {
+      type: "start_search",
+      session_id: sessionId,
+      message_metadata: { timestamp: new Date().toISOString() },
+    };
+
+    // Send via WebSocket
+    sendMessageWithQueue(searchCommand, {
+      id: uuidv4(),
+      priority: "high",
+    })
+      .then((result) => {
+        if (result.queued) {
+          console.debug("Search command queued for later sending");
+        }
+        setIsTyping(true);
+        startTypingTimeout();
+      })
+      .catch((error) => {
+        handleError(error, {
+          context: "start_search",
+        });
+      });
+  }, [sessionId, sendMessageWithQueue, startTypingTimeout, handleError]);
+
   // Memoized handlers for chat controls
   const handleToggleChat = useCallback(() => {
     setIsOpen((prev) => !prev);
@@ -503,6 +552,7 @@ const ChatWidget = ({
             isTyping={isTyping}
             connectionStatus={connectionStatus}
             onSendMessage={handleSendMessage}
+            onStartSearch={handleStartSearch}
             onClose={handleCloseChat}
             onClearHistory={handleClearHistory}
             messagesEndRef={messagesEndRef}

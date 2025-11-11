@@ -18,6 +18,7 @@ import TypingIndicator from "./TypingIndicator";
 import UserAvatarIcon from "./UserAvatarIcon";
 import BotAvatarIcon from "./BotAvatarIcon";
 import ChatBackgroundIcon from "./ChatBackgroundIcon";
+import SearchButton from "./SearchButton";
 
 const fadeIn = keyframes`
   from { opacity: 0; transform: translateY(10px); }
@@ -345,6 +346,42 @@ const NavName = styled.div`
   font-weight: ${(props) => props.theme.fontWeights.semibold};
 `;
 
+const ExtractedFieldsContainer = styled.div`
+  margin-top: ${(props) => props.theme.spacing.md};
+  padding: ${(props) => props.theme.spacing.md};
+  background: ${(props) => props.theme.colors.backgroundLight};
+  border: 1px solid ${(props) => props.theme.colors.border};
+  border-radius: ${(props) => props.theme.borderRadius.md};
+`;
+
+const ExtractedFieldsTitle = styled.div`
+  font-size: ${(props) => props.theme.fontSizes.sm};
+  font-weight: ${(props) => props.theme.fontWeights.semibold};
+  color: ${(props) => props.theme.colors.text};
+  margin-bottom: ${(props) => props.theme.spacing.sm};
+`;
+
+const ExtractedFieldsList = styled.ul`
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: ${(props) => props.theme.spacing.xs};
+`;
+
+const ExtractedFieldItem = styled.li`
+  font-size: ${(props) => props.theme.fontSizes.xs};
+  color: ${(props) => props.theme.colors.textSecondary};
+  display: flex;
+  gap: ${(props) => props.theme.spacing.xs};
+  
+  &::before {
+    content: "•";
+    color: ${(props) => props.theme.colors.primary};
+  }
+`;
+
 const NavActionButton = styled.button`
   ${focusStyles}
   background: ${(props) => props.theme.colors.primary};
@@ -420,7 +457,7 @@ const shouldGroupWithPrevious = (prev, curr) => {
 
 // Memoized MessageItem to reduce re-renders
 const MessageItem = React.memo(
-  function MessageItem({ message, showAvatar, showTime, onSendMessage }) {
+  function MessageItem({ message, showAvatar, showTime, onSendMessage, onStartSearch }) {
     // normalize navigation items to support both legacy map and new {name,url} object
     const navigationItems = React.useMemo(() => {
       const nav = message.navigation_info;
@@ -576,6 +613,30 @@ const MessageItem = React.memo(
             </NavigationLinks>
           )}
 
+          {/* Render extracted fields and search button for dialog_extraction_response */}
+          {message.type === "dialog_extraction_response" && (
+            <>
+              {message.message_metadata?.extracted_fields && (
+                <ExtractedFieldsContainer>
+                  <ExtractedFieldsTitle>Найденные характеристики:</ExtractedFieldsTitle>
+                  <ExtractedFieldsList>
+                    {Object.entries(message.message_metadata.extracted_fields)
+                      .filter(([key, value]) => value && value.trim() && !key.startsWith("exclude_"))
+                      .map(([key, value]) => (
+                        <ExtractedFieldItem key={key}>
+                          <span style={{ fontWeight: "500" }}>{key}:</span>
+                          <span>{value}</span>
+                        </ExtractedFieldItem>
+                      ))}
+                  </ExtractedFieldsList>
+                </ExtractedFieldsContainer>
+              )}
+              {message.message_metadata?.show_search_button && onStartSearch && (
+                <SearchButton onClick={() => onStartSearch()} />
+              )}
+            </>
+          )}
+
           {/* time now rendered inside bubble */}
         </MessageContentWrapper>
 
@@ -621,6 +682,7 @@ const MessageList = ({
   onSendMessage,
   messagesContainerRef,
   isOpen,
+  onStartSearch,
 }) => {
   const containerRef = messagesContainerRef || React.useRef(null);
   const prevCount = React.useRef(messages.length);
@@ -807,6 +869,7 @@ const MessageList = ({
         message={msg}
         showAvatar={!grouped}
         showTime={!grouped}
+        onStartSearch={onStartSearch}
       />
     );
   }
