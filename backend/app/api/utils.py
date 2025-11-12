@@ -89,7 +89,12 @@ def format_dialog_extraction_message(
         elif result_type == "characteristics_confirmation":
             message = "Пожалуйста, подтвердите характеристики товара."
         elif result_type == "ready_for_search":
-            message = "Готово к поиску. Нажмите кнопку 'Начать поиск'."
+            # Убрано сообщение "Готово к поиску" - пользователь сам решает, когда начать поиск
+            # Кнопка "Начать поиск" уже отображается, дополнительное сообщение не нужно
+            message = ""  # Пустое сообщение - кнопка поиска уже показывает готовность
+        elif result_type == "text_response":
+            # Текстовый ответ от LLM для text_only запросов
+            message = result.get("message", "Обрабатываю ваш запрос...")
         elif result_type == "error":
             message = result.get("message", "Произошла ошибка при обработке запроса.")
         else:

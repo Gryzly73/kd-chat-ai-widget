@@ -240,6 +240,36 @@ class DialogExtractionService:
         extracted_lower = extracted_name.lower().strip()
         product_lower = product_name.lower().strip()
         
+        # Проверка гендерных характеристик (мужской/женский)
+        # Если в запросе указан гендер, а в товаре - противоположный, это несоответствие
+        gender_keywords = {
+            'мужской': ['мужской', 'муж', 'для мужчин'],
+            'женский': ['женский', 'жен', 'для женщин']
+        }
+        
+        extracted_gender = None
+        product_gender = None
+        
+        # Определяем гендер из запроса
+        for gender, keywords in gender_keywords.items():
+            if any(keyword in extracted_lower for keyword in keywords):
+                extracted_gender = gender
+                break
+        
+        # Определяем гендер из названия товара
+        for gender, keywords in gender_keywords.items():
+            if any(keyword in product_lower for keyword in keywords):
+                product_gender = gender
+                break
+        
+        # Если гендеры указаны и не совпадают - это несоответствие
+        if extracted_gender and product_gender and extracted_gender != product_gender:
+            logger.debug(
+                f"Name match: GENDER MISMATCH - extracted '{extracted_lower}' (gender: {extracted_gender}) "
+                f"vs product '{product_lower}' (gender: {product_gender})"
+            )
+            return False
+        
         # Прямое совпадение (регистронезависимо)
         if extracted_lower == product_lower:
             logger.debug(f"Name match: direct match '{extracted_lower}' == '{product_lower}'")
@@ -395,6 +425,229 @@ class DialogExtractionService:
         except Exception as e:
             logger.warning(f"Error calculating cosine similarity: {e}")
             return 0.0
+    
+    def _get_product_characteristics(self, product_card: ProductCard, product_data_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, str]:
+        """
+        Получить характеристики товара из payload или ProductCard.
+        
+        Args:
+            product_card: ProductCard товара
+            product_data_map: Словарь с данными из Qdrant (payload содержит характеристики)
+        
+        Returns:
+            Словарь с характеристиками товара
+        """
+        characteristics = {
+            "material": "",
+            "color": "",
+            "size": "",
+            "purpose": "",
+            "style": "",
+            "design_details": "",
+            "features": "",
+        }
+        
+        # Пытаемся получить характеристики из payload (Qdrant)
+        if product_data_map:
+            product_data = product_data_map.get(str(product_card.id), {})
+            payload = product_data.get("payload", {})
+            
+            if payload:
+                characteristics["material"] = payload.get("material", "").strip()
+                characteristics["color"] = payload.get("color", "").strip() or (product_card.color or "").strip()
+                characteristics["size"] = payload.get("size", "").strip()
+                characteristics["purpose"] = payload.get("purpose", "").strip()
+                characteristics["style"] = payload.get("style", "").strip()
+                characteristics["design_details"] = payload.get("design_details", "").strip()
+                characteristics["features"] = payload.get("features", "").strip()
+        
+        # Если color есть в ProductCard, но нет в payload - используем из ProductCard
+        if not characteristics["color"] and product_card.color:
+            characteristics["color"] = product_card.color.strip()
+        
+        return characteristics
+    
+    async def _check_field_semantic_similarity(
+        self,
+        extracted_value: str,
+        product_value: str,
+        field_name: str,
+        session_id: str
+    ) -> float:
+        """
+        Проверяет семантическое сходство значений поля.
+        
+        Args:
+            extracted_value: Значение из запроса пользователя
+            product_value: Значение из товара
+            field_name: Название поля (для логирования)
+            session_id: ID сессии
+        
+        Returns:
+            Семантическое сходство (0.0-1.0)
+        """
+        # Нормализация значений
+        extracted_normalized = extracted_value.lower().strip()
+        product_normalized = product_value.lower().strip()
+        
+        # Быстрая проверка: если значения идентичны - возвращаем 1.0
+        if extracted_normalized == product_normalized:
+            return 1.0
+        
+        # Быстрая проверка: если одно значение содержится в другом - возвращаем 0.9
+        if extracted_normalized in product_normalized or product_normalized in extracted_normalized:
+            return 0.9
+        
+        # Получаем эмбеддинги с кэшированием
+        try:
+            extracted_embedding = await self._get_text_embedding_cached(extracted_value)
+            product_embedding = await self._get_text_embedding_cached(product_value)
+            
+            if not extracted_embedding or not product_embedding:
+                # Fallback: текстовое сравнение
+                logger.warning(
+                    f"Failed to generate embeddings for field {field_name}, using text comparison fallback",
+                    session_id=session_id,
+                    extracted_value=extracted_value,
+                    product_value=product_value
+                )
+                # Простое текстовое сравнение
+                if extracted_normalized in product_normalized or product_normalized in extracted_normalized:
+                    return 0.8
+                else:
+                    return 0.0
+            
+            # Проверяем совместимость размеров векторов
+            if len(extracted_embedding) != len(product_embedding):
+                logger.warning(
+                    f"Embedding dimension mismatch for field {field_name}: "
+                    f"extracted={len(extracted_embedding)}, product={len(product_embedding)}",
+                    session_id=session_id
+                )
+                # Fallback: текстовое сравнение
+                if extracted_normalized in product_normalized or product_normalized in extracted_normalized:
+                    return 0.7
+                else:
+                    return 0.0
+            
+            # Вычисляем косинусное сходство
+            similarity = self._cosine_similarity(extracted_embedding, product_embedding)
+            
+            logger.debug(
+                f"Field semantic similarity: {field_name}",
+                session_id=session_id,
+                extracted_value=extracted_value,
+                product_value=product_value,
+                similarity=similarity
+            )
+            
+            return similarity
+            
+        except Exception as e:
+            logger.warning(
+                f"Error checking semantic similarity for field {field_name}: {e}",
+                session_id=session_id,
+                exc_info=True
+            )
+            # Fallback: текстовое сравнение
+            if extracted_normalized in product_normalized or product_normalized in extracted_normalized:
+                return 0.7
+            else:
+                return 0.0
+    
+    async def _filter_products_by_field_semantics(
+        self,
+        product_cards: List[ProductCard],
+        extracted_fields: Dict[str, str],
+        product_data_map: Optional[Dict[str, Dict[str, Any]]] = None,
+        session_id: str = "",
+        similarity_thresholds: Optional[Dict[str, float]] = None
+    ) -> Tuple[List[ProductCard], List[ProductCard]]:
+        """
+        Фильтрует товары по полям material, color, size, purpose, style, design_details
+        с семантической проверкой каждого поля.
+        
+        Args:
+            product_cards: Список ProductCard для фильтрации
+            extracted_fields: Извлеченные поля из запроса пользователя
+            product_data_map: Словарь с данными из Qdrant (для получения характеристик)
+            session_id: ID сессии
+            similarity_thresholds: Пороги для каждого поля (по умолчанию используются стандартные)
+        
+        Returns:
+            Tuple: (отфильтрованные товары, исключенные товары)
+        """
+        if not product_cards:
+            return [], []
+        
+        # Пороги по умолчанию для каждого поля
+        default_thresholds = {
+            'material': 0.65,
+            'color': 0.6,
+            'size': 0.7,
+            'purpose': 0.55,
+            'style': 0.6,
+            'design_details': 0.55,
+            'features': 0.55
+        }
+        
+        if similarity_thresholds:
+            default_thresholds.update(similarity_thresholds)
+        
+        fields_to_check = ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']
+        
+        filtered_cards = []
+        excluded_cards = []
+        
+        for card in product_cards:
+            # Получаем характеристики товара
+            product_characteristics = self._get_product_characteristics(card, product_data_map)
+            
+            passed_all_filters = True
+            failed_field = None
+            failed_similarity = None
+            
+            # Проверяем каждое поле
+            for field in fields_to_check:
+                extracted_value = extracted_fields.get(field, '').strip()
+                product_value = product_characteristics.get(field, '').strip()
+                
+                # Пропускаем, если поле пустое в запросе ИЛИ в товаре
+                if not extracted_value or not product_value:
+                    continue
+                
+                # Семантическая проверка
+                threshold = default_thresholds.get(field, 0.6)
+                similarity = await self._check_field_semantic_similarity(
+                    extracted_value, 
+                    product_value, 
+                    field,
+                    session_id
+                )
+                
+                if similarity < threshold:
+                    passed_all_filters = False
+                    failed_field = field
+                    failed_similarity = similarity
+                    logger.debug(
+                        f"Product {card.id} failed field filter: {field} "
+                        f"(extracted: '{extracted_value}' vs product: '{product_value}', "
+                        f"similarity: {similarity:.3f} < threshold: {threshold})",
+                        session_id=session_id
+                    )
+                    break  # Прерываем проверку остальных полей
+            
+            if passed_all_filters:
+                filtered_cards.append(card)
+            else:
+                excluded_cards.append(card)
+                logger.debug(
+                    f"Product {card.id} excluded by field filter: {failed_field} "
+                    f"(similarity: {failed_similarity:.3f})",
+                    session_id=session_id
+                )
+        
+        return filtered_cards, excluded_cards
     
     async def _filter_results_by_semantic_match(
         self,
@@ -1139,12 +1392,111 @@ class DialogExtractionService:
         context = self.get_context(session_id)
         print(f"[DialogExtractionService] Context extracted_fields: {context.extracted_fields}")
         
+        # УЛУЧШЕНИЕ: Проверка актуальности контекста перед поиском (без timestamp)
+        # Проверяем, соответствует ли текущий контекст последнему сообщению пользователя
+        tester = self._get_dialog_tester(session_id)
+        if tester and context.conversation_history:
+            # Получаем последние сообщения пользователя из истории
+            recent_user_messages = [
+                entry.get("message", "") 
+                for entry in context.conversation_history[-5:]  # Последние 5 сообщений
+                if entry.get("type") == "user" and entry.get("message", "").strip()
+            ]
+            
+            if recent_user_messages:
+                # Берем последнее сообщение пользователя
+                last_user_message = recent_user_messages[-1]
+                last_message_lower = last_user_message.lower().strip()
+                
+                # Проверяем маркеры информационных вопросов
+                informational_markers = [
+                    'у тебя есть', 'есть ли у вас', 'у вас есть', 'продаете ли вы',
+                    'есть ли', 'имеются ли', 'представлены ли',
+                    'какие материалы используются', 'из какого материала', 'какой материал',
+                    'где производится', 'где изготавливается', 'кто производит', 'какой бренд',
+                    'что такое', 'расскажи про', 'информация о', 'производство'
+                ]
+                is_informational = any(marker in last_message_lower for marker in informational_markers)
+                
+                # Проверяем, соответствует ли текущий контекст последнему сообщению
+                # Если последнее сообщение - информационный вопрос, а контекст содержит старые данные - это несоответствие
+                context_has_old_data = bool(context.extracted_fields.get("name") or context.extracted_fields.get("category"))
+                
+                # Проверяем, не является ли последнее сообщение новым запросом
+                # Используем ContextualIntentAnalyzer для определения намерения
+                try:
+                    from scripts.prompts.extraction.test_dialog_extraction import ContextualIntentAnalyzer
+                    analyzer = ContextualIntentAnalyzer()
+                    
+                    # Анализируем последнее сообщение в контексте диалога
+                    analysis = await analyzer.analyze(
+                        current_query=last_user_message,
+                        context=context,  # Передаем объект DialogContext
+                        conversation_history=None  # Будет взято из context
+                    )
+                    
+                    is_new_query = analysis.get("is_new_query", False)
+                    confidence = analysis.get("confidence", 0.0)
+                    
+                    logger.info(
+                        "Context relevance check before search",
+                        session_id=session_id,
+                        last_message=last_user_message[:100],
+                        is_new_query=is_new_query,
+                        is_informational=is_informational,
+                        confidence=confidence,
+                        context_has_old_data=context_has_old_data,
+                        current_context_fields=list(context.extracted_fields.keys())
+                    )
+                    
+                    # Если последнее сообщение - новый запрос или информационный вопрос с высокой уверенностью
+                    # И контекст содержит старые данные (не соответствует последнему сообщению)
+                    should_reprocess = (
+                        (is_new_query and confidence >= 0.7) or 
+                        (is_informational and confidence >= 0.8)
+                    ) and context_has_old_data
+                    
+                    if should_reprocess:
+                        logger.warning(
+                            "Context may be outdated, last message is a new query or informational question",
+                            session_id=session_id,
+                            last_message=last_user_message[:100],
+                            is_new_query=is_new_query,
+                            is_informational=is_informational,
+                            context_has_old_data=context_has_old_data
+                        )
+                        # Обрабатываем последнее сообщение перед поиском
+                        print(f"[DialogExtractionService] ⚠️  Обнаружено несоответствие контекста последнему сообщению, обрабатываю последнее сообщение перед поиском...")
+                        result = await tester.process_message(last_user_message)
+                        
+                        # Если обработка привела к новому контексту - используем его
+                        if result and result.get("type") in ["ready_for_search", "characteristics_confirmation", "needs_clarification"]:
+                            logger.info(
+                                "Last message processed, context updated",
+                                session_id=session_id,
+                                result_type=result.get("type"),
+                                new_fields=list(context.extracted_fields.keys())
+                            )
+                            print(f"[DialogExtractionService] ✅ Контекст обновлен после обработки последнего сообщения")
+                        else:
+                            logger.info(
+                                "Last message processed, but no context update needed",
+                                session_id=session_id,
+                                result_type=result.get("type") if result else None
+                            )
+                except Exception as e:
+                    logger.warning(
+                        f"Error checking context relevance: {e}",
+                        session_id=session_id,
+                        error=str(e)
+                    )
+                    # Продолжаем поиск с текущим контекстом при ошибке проверки
+        
         if not context.extracted_fields:
             logger.warning(f"No extracted fields for session {session_id}")
             print(f"[DialogExtractionService] No extracted fields, returning empty results")
             return [], None, None, None, None
 
-        tester = self._get_dialog_tester(session_id)
         if tester is None:
             logger.error(f"DialogTester is None for session {session_id}")
             print(f"[DialogExtractionService] DialogTester is None, returning empty results")
@@ -1939,6 +2291,56 @@ class DialogExtractionService:
                     # Нет товаров с BM25=1.0 - используем стандартный лимит
                     display_limit = limit
                 
+                # Применяем фильтрацию по полям с семантической проверкой
+                filtered_exact_cards, excluded_exact_cards = await self._filter_products_by_field_semantics(
+                    product_cards=exact_match_cards,
+                    extracted_fields=context.extracted_fields,
+                    product_data_map=product_data_map,
+                    session_id=session_id
+                )
+                
+                if filtered_exact_cards:
+                    # Есть результаты после фильтрации - используем их
+                    exact_match_cards = filtered_exact_cards
+                    logger.info(
+                        f"Applied field semantic filtering to exact matches: {len(filtered_exact_cards)} items passed",
+                        session_id=session_id,
+                        original_count=len(exact_match_cards),
+                        filtered_count=len(filtered_exact_cards),
+                        excluded_count=len(excluded_exact_cards),
+                    )
+                else:
+                    # Нет результатов после фильтрации - показываем без фильтра с предупреждением
+                    exact_match_cards = excluded_exact_cards if excluded_exact_cards else exact_match_cards
+                    
+                    # Формируем предупреждение о том, какие характеристики не найдены
+                    filtered_fields = []
+                    for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']:
+                        if context.extracted_fields.get(field, '').strip():
+                            filtered_fields.append(field)
+                    
+                    if filtered_fields:
+                        field_names = {
+                            'material': 'материал',
+                            'color': 'цвет',
+                            'size': 'размер',
+                            'purpose': 'назначение',
+                            'style': 'стиль',
+                            'design_details': 'детали дизайна',
+                            'features': 'особые свойства'
+                        }
+                        field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                        warning_message = (
+                            f"Товары с такими характеристиками ({', '.join(field_names_ru)}) не найдены. "
+                            f"Но мы можем предложить вам следующие товары:"
+                        )
+                        logger.info(
+                            f"No exact matches after field filtering, showing unfiltered results with warning",
+                            session_id=session_id,
+                            filtered_fields=filtered_fields,
+                            unfiltered_count=len(exact_match_cards),
+                        )
+                
                 # Ограничиваем exact_match_cards до display_limit
                 product_cards = exact_match_cards[:display_limit]
                 logger.info(
@@ -1966,7 +2368,63 @@ class DialogExtractionService:
                     # Нет товаров с BM25=1.0 - используем стандартный лимит
                     display_limit = limit
                 
-                # Применяем семантическую фильтрацию для альтернативных товаров
+                # Применяем фильтрацию по полям с семантической проверкой
+                filtered_alternative_cards, excluded_alternative_cards = await self._filter_products_by_field_semantics(
+                    product_cards=alternative_cards,
+                    extracted_fields=context.extracted_fields,
+                    product_data_map=product_data_map,
+                    session_id=session_id
+                )
+                
+                if filtered_alternative_cards:
+                    # Есть результаты после фильтрации - используем их
+                    alternative_cards = filtered_alternative_cards
+                    logger.info(
+                        f"Applied field semantic filtering to alternatives: {len(filtered_alternative_cards)} items passed",
+                        session_id=session_id,
+                        original_count=len(alternative_cards),
+                        filtered_count=len(filtered_alternative_cards),
+                        excluded_count=len(excluded_alternative_cards),
+                    )
+                else:
+                    # Нет результатов после фильтрации - показываем без фильтра с предупреждением
+                    alternative_cards = excluded_alternative_cards if excluded_alternative_cards else alternative_cards
+                    
+                    # Формируем предупреждение о том, какие характеристики не найдены
+                    filtered_fields = []
+                    for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']:
+                        if context.extracted_fields.get(field, '').strip():
+                            filtered_fields.append(field)
+                    
+                    if filtered_fields:
+                        field_names = {
+                            'material': 'материал',
+                            'color': 'цвет',
+                            'size': 'размер',
+                            'purpose': 'назначение',
+                            'style': 'стиль',
+                            'design_details': 'детали дизайна',
+                            'features': 'особые свойства'
+                        }
+                        field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                        warning_message = (
+                            f"Точного совпадения по запросу '{extracted_name}' не найдено. "
+                            f"Товары с такими характеристиками ({', '.join(field_names_ru)}) не найдены. "
+                            f"Но мы можем предложить вам следующие товары из категории '{extracted_category or 'каталога'}':"
+                        )
+                        logger.info(
+                            f"No alternatives after field filtering, showing unfiltered results with warning",
+                            session_id=session_id,
+                            filtered_fields=filtered_fields,
+                            unfiltered_count=len(alternative_cards),
+                        )
+                    else:
+                        warning_message = (
+                            f"Точного совпадения по запросу '{extracted_name}' не найдено. "
+                            f"Можем предложить следующие товары из категории '{extracted_category or 'каталога'}':"
+                        )
+                
+                # Применяем семантическую фильтрацию для альтернативных товаров (общая семантика)
                 if len(alternative_cards) > 1:
                     # Преобразуем ProductCard в формат для семантической фильтрации
                     alternative_results = []
@@ -1992,26 +2450,22 @@ class DialogExtractionService:
                     )
                     
                     # Преобразуем обратно в ProductCard
-                    filtered_alternative_cards = []
+                    filtered_alternative_cards_semantic = []
                     filtered_ids = {r["payload"]["product_id"] for r in filtered_alternatives}
                     for card in alternative_cards:
                         if card.id in filtered_ids:
-                            filtered_alternative_cards.append(card)
+                            filtered_alternative_cards_semantic.append(card)
                     
-                    if filtered_alternative_cards:
-                        alternative_cards = filtered_alternative_cards
+                    if filtered_alternative_cards_semantic:
+                        alternative_cards = filtered_alternative_cards_semantic
                         logger.info(
-                            f"Applied semantic filtering to alternatives: {len(filtered_alternative_cards)} items",
+                            f"Applied semantic filtering to alternatives: {len(filtered_alternative_cards_semantic)} items",
                             session_id=session_id,
                             original_count=len(alternative_cards),
-                            filtered_count=len(filtered_alternative_cards),
+                            filtered_count=len(filtered_alternative_cards_semantic),
                         )
                 
                 product_cards = alternative_cards[:display_limit]  # Ограничиваем количество
-                warning_message = (
-                    f"Точного совпадения по запросу '{extracted_name}' не найдено. "
-                    f"Можем предложить следующие товары из категории '{extracted_category or 'каталога'}':"
-                )
                 logger.info(
                     f"Using alternative products ({len(product_cards)} items) with warning message",
                     session_id=session_id,
@@ -2032,9 +2486,48 @@ class DialogExtractionService:
                 )
                 print(f"[DialogExtractionService] No exact/alternative matches, applying semantic filtering to {len(category_alternative_cards)} category_alternatives")
                 
-                # Применяем семантическую фильтрацию к товарам из других категорий
-                filtered_category_alternatives = await self._filter_product_cards_by_semantic_match(
+                # Сначала применяем фильтрацию по полям с семантической проверкой
+                filtered_category_by_fields, excluded_category_by_fields = await self._filter_products_by_field_semantics(
                     product_cards=category_alternative_cards,
+                    extracted_fields=context.extracted_fields,
+                    product_data_map=product_data_map,
+                    session_id=session_id
+                )
+                
+                # Используем отфильтрованные товары для дальнейшей обработки
+                category_cards_for_semantic = filtered_category_by_fields if filtered_category_by_fields else category_alternative_cards
+                
+                if not filtered_category_by_fields and excluded_category_by_fields:
+                    # Нет результатов после фильтрации по полям - используем исключенные с предупреждением
+                    category_cards_for_semantic = excluded_category_by_fields
+                    
+                    # Формируем предупреждение о том, какие характеристики не найдены
+                    filtered_fields = []
+                    for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']:
+                        if context.extracted_fields.get(field, '').strip():
+                            filtered_fields.append(field)
+                    
+                    if filtered_fields:
+                        field_names = {
+                            'material': 'материал',
+                            'color': 'цвет',
+                            'size': 'размер',
+                            'purpose': 'назначение',
+                            'style': 'стиль',
+                            'design_details': 'детали дизайна',
+                            'features': 'особые свойства'
+                        }
+                        field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                        logger.info(
+                            f"No category alternatives after field filtering, using unfiltered results",
+                            session_id=session_id,
+                            filtered_fields=filtered_fields,
+                            unfiltered_count=len(category_cards_for_semantic),
+                        )
+                
+                # Применяем общую семантическую фильтрацию к товарам из других категорий
+                filtered_category_alternatives = await self._filter_product_cards_by_semantic_match(
+                    product_cards=category_cards_for_semantic,
                     extracted_fields=context.extracted_fields,
                     session_id=session_id,
                     similarity_threshold=0.5  # Порог для семантической фильтрации
@@ -2058,10 +2551,40 @@ class DialogExtractionService:
                         display_limit = limit
                     
                     product_cards = filtered_category_alternatives[:display_limit]  # Ограничиваем количество
-                    warning_message = (
-                        f"Точного совпадения по запросу '{extracted_name}' в категории '{extracted_category or 'каталога'}' не найдено. "
-                        f"Можем предложить следующие семантически близкие товары:"
-                    )
+                    
+                    # Формируем предупреждение с учетом фильтрации по полям
+                    if not filtered_category_by_fields and excluded_category_by_fields:
+                        # Была применена фильтрация по полям, но ничего не найдено
+                        filtered_fields = []
+                        for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details']:
+                            if context.extracted_fields.get(field, '').strip():
+                                filtered_fields.append(field)
+                        
+                        if filtered_fields:
+                            field_names = {
+                                'material': 'материал',
+                                'color': 'цвет',
+                                'size': 'размер',
+                                'purpose': 'назначение',
+                                'style': 'стиль',
+                                'design_details': 'детали дизайна'
+                            }
+                            field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                            warning_message = (
+                                f"Точного совпадения по запросу '{extracted_name}' в категории '{extracted_category or 'каталога'}' не найдено. "
+                                f"Товары с такими характеристиками ({', '.join(field_names_ru)}) не найдены. "
+                                f"Но мы можем предложить вам следующие семантически близкие товары:"
+                            )
+                        else:
+                            warning_message = (
+                                f"Точного совпадения по запросу '{extracted_name}' в категории '{extracted_category or 'каталога'}' не найдено. "
+                                f"Можем предложить следующие семантически близкие товары:"
+                            )
+                    else:
+                        warning_message = (
+                            f"Точного совпадения по запросу '{extracted_name}' в категории '{extracted_category or 'каталога'}' не найдено. "
+                            f"Можем предложить следующие семантически близкие товары:"
+                        )
                     logger.info(
                         f"Using category_alternative products after semantic filtering ({len(product_cards)} items)",
                         session_id=session_id,

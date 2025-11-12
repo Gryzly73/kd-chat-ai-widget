@@ -1490,6 +1490,150 @@ class DialogTester:
         }
         return messages.get(intent, f"Режим: {intent}")
     
+    # ОПТИМИЗАЦИЯ: Кэш промпта на уровне класса (загружается один раз)
+    _base_prompt_cache = None
+    
+    async def _generate_text_response(self, user_message: str) -> Optional[str]:
+        """Сгенерировать текстовый ответ через LLM для text_only запросов
+        
+        Args:
+            user_message: Сообщение пользователя
+            
+        Returns:
+            Текстовый ответ от LLM или None при ошибке
+        """
+        api_key = os.getenv('YANDEX_GPT_API_KEY')
+        folder_id = os.getenv('YANDEX_GPT_FOLDER_ID')
+        api_url = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
+        
+        if not api_key or not folder_id:
+            logger.warning("API ключи не установлены для генерации текстового ответа")
+            return None
+        
+        # Загружаем base_prompt (кэшируем на уровне класса)
+        if DialogTester._base_prompt_cache is None:
+            # Пытаемся загрузить из backend/app/services/prompts/base_prompt.yml
+            prompt_paths = [
+                Path(__file__).parent.parent.parent.parent / 'backend' / 'app' / 'services' / 'prompts' / 'base_prompt.yml',
+                Path(__file__).parent.parent / 'prompts' / 'base_prompt.txt',  # Fallback
+            ]
+            
+            base_prompt_content = None
+            for prompt_path in prompt_paths:
+                if prompt_path.exists():
+                    try:
+                        if prompt_path.suffix == '.yml':
+                            # Парсим YAML
+                            try:
+                                import yaml
+                                with open(prompt_path, 'r', encoding='utf-8') as f:
+                                    yaml_data = yaml.safe_load(f)
+                                    base_prompt_content = yaml_data.get('base_prompt', {}).get('content', '')
+                            except ImportError:
+                                # Если yaml не установлен - пытаемся парсить вручную (простой случай)
+                                logger.warning("yaml не установлен, используем fallback промпт")
+                                base_prompt_content = None
+                        else:
+                            # Текстовый файл
+                            with open(prompt_path, 'r', encoding='utf-8') as f:
+                                base_prompt_content = f.read()
+                        if base_prompt_content:
+                            break
+                    except Exception as e:
+                        logger.warning(f"Ошибка загрузки промпта из {prompt_path}: {e}")
+                        continue
+            
+            if not base_prompt_content:
+                # Fallback: создаем базовый промпт
+                base_prompt_content = """Вы — ИИ-помощник для сайта электронной коммерции товаров для дома магазина "Культура Дома".
+Основные функции ИИ-помощника:
+- помощь с поиском товаров
+- помощь в навигации по сайту
+Всегда отвечайте вежливо, максимально кратко (без потери смысла) и по делу.
+Если требуются уточнения, то задавайте вопросы пользователю.
+Если не уверены в ответе, не придумывайте ответы.
+При обращении к пользователю используйте только "Вы".
+При этом формы обращения и местоимения, относящиеся к пользователю (например, "Вы", "Ваш", "Вас" и т.д.),
+должны писаться с заглавной буквы.
+
+Отвечайте на вопрос пользователя кратко и по делу. Если вопрос о наличии товаров, укажите, что они есть в каталоге и предложите помощь с поиском."""
+            
+            DialogTester._base_prompt_cache = base_prompt_content
+        
+        base_prompt = DialogTester._base_prompt_cache
+        
+        # Формируем историю диалога из контекста
+        messages = [{"role": "system", "content": base_prompt}]
+        
+        # Добавляем последние сообщения из истории диалога (до 5 последних)
+        if self.context.conversation_history:
+            recent_history = self.context.conversation_history[-5:]  # Последние 5 сообщений
+            for entry in recent_history:
+                if entry.get("type") == "user":
+                    messages.append({"role": "user", "content": entry.get("message", "")})
+                elif entry.get("type") == "system":
+                    # Пропускаем системные сообщения для краткости
+                    pass
+        
+        # Добавляем текущее сообщение пользователя
+        messages.append({"role": "user", "content": user_message})
+        
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "modelUri": f"gpt://{folder_id}/yandexgpt/latest",
+            "completionOptions": {
+                "stream": False,
+                "temperature": 0.2,  # Низкая температура для стабильности
+                "maxTokens": 500  # Ограничиваем длину ответа
+            },
+            "messages": messages
+        }
+        
+        try:
+            # ОПТИМИЗАЦИЯ: Оборачиваем синхронный HTTP запрос в thread для неблокирующего выполнения
+            def _make_request():
+                return requests.post(
+                    api_url,
+                    headers=headers,
+                    json=payload,
+                    timeout=15,
+                    proxies={"http": None, "https": None}
+                )
+            
+            response = await asyncio.to_thread(_make_request)
+            
+            if response.status_code != 200:
+                logger.error(f"Ошибка YandexGPT API при генерации текстового ответа: {response.status_code}")
+                return None
+            
+            data = response.json()
+            response_text = data['result']['alternatives'][0]['message']['text'].strip()
+            
+            # Парсим JSON, если ответ в формате JSON (как в base_prompt)
+            try:
+                # Пытаемся найти JSON в ответе
+                json_start = response_text.find('{')
+                json_end = response_text.rfind('}') + 1
+                if json_start >= 0 and json_end > json_start:
+                    json_text = response_text[json_start:json_end]
+                    parsed = json.loads(json_text)
+                    # Извлекаем text из JSON
+                    if isinstance(parsed, dict) and parsed.get("text"):
+                        return parsed["text"]
+            except (json.JSONDecodeError, KeyError):
+                # Если не JSON или нет поля text - возвращаем весь текст
+                pass
+            
+            return response_text
+            
+        except Exception as e:
+            logger.error(f"Ошибка при генерации текстового ответа: {e}")
+            return None
+    
     def _format_extracted_fields(self, fields: Dict[str, str]) -> str:
         """Форматировать извлеченные поля для вывода"""
         filled = {k: v for k, v in fields.items() if v and v.strip()}
@@ -2338,7 +2482,9 @@ class DialogTester:
             'какие материалы используются', 'из какого материала', 'какой материал',
             'где производится', 'где изготавливается', 'кто производит', 'какой бренд',
             'что такое', 'расскажи про', 'информация о', 'производство',
-            'какие размеры', 'какие цвета', 'какие варианты'
+            'какие размеры', 'какие цвета', 'какие варианты',
+            'у тебя есть', 'есть ли у вас', 'у вас есть', 'продаете ли вы',
+            'есть ли', 'имеются ли', 'представлены ли'
         ]
         is_informational_question = any(marker in response_lower for marker in informational_question_markers)
         
@@ -2528,9 +2674,34 @@ class DialogTester:
                         "message": "Требуется уточнение характеристики"
                     }
         
+        # УЛУЧШЕНИЕ: Проверяем, содержит ли ответ конкретные характеристики или названия товаров
+        # Если после "да" есть конкретные слова - это уточнение, а не подтверждение
+        # Сначала пытаемся извлечь характеристики из ответа
+        temp_extracted = await self.extractor.extract(user_response, self.context)
+        has_extracted_info = any(
+            v and v.strip() and k != 'exclude_color' and not k.startswith('exclude_')
+            for k, v in temp_extracted.items()
+        )
+        
+        # Проверяем, есть ли в ответе названия товаров или характеристики
+        # Ключевые слова, которые указывают на уточнение (даже если есть "да")
+        # ВАЖНО: Если в ответе есть "или" - это обычно уточнение вариантов
+        has_or_keyword = ' или ' in response_lower or response_lower.startswith('или ') or response_lower.endswith(' или')
+        
+        clarification_keywords = [
+            'кулон', 'цепочка', 'серьги', 'кольцо', 'браслет', 'подвеска',
+            'кружка', 'тарелка', 'блюдо', 'ваза', 'поднос', 'салатник',
+            'пижама', 'халат', 'постельное', 'белье', 'полотенце',
+            'белый', 'красный', 'синий', 'черный', 'зеленый', 'желтый',
+            'серебро', 'золото', 'фарфор', 'стекло', 'хлопок', 'лен',
+            'большой', 'маленький', 'средний', 'квадратный', 'круглый',
+            'украшение', 'украшения'  # Добавлено для контекста "украшение" → "кулон или цепочка"
+        ]
+        has_clarification_keywords = any(keyword in response_lower for keyword in clarification_keywords) or has_or_keyword
+        
         # ОПТИМИЗАЦИЯ: Если ответ содержит характеристики товара - это не подтверждение, а уточнение
         # Даже если есть положительные слова, но есть характеристики - обрабатываем как уточнение
-        if is_positive and not has_product_details and not has_negation and not is_short_response:
+        if is_positive and not has_product_details and not has_negation and not is_short_response and not (has_extracted_info or has_clarification_keywords):
             # Пользователь подтвердил и не хочет ничего менять → готовы к поиску
             # Но НЕ запускаем поиск автоматически - только по Tab или команде 'search'
             print(f"\n[Обработка подтверждения] ✅ Пользователь подтвердил характеристики")
@@ -2543,8 +2714,8 @@ class DialogTester:
             return {
                 "type": "ready_for_search",
                 "extracted_fields": extracted_fields.copy(),
-                "confirmed": True,
-                "message": "Характеристики подтверждены. Готово к поиску."
+                "confirmed": True
+                # Убрано сообщение "Готово к поиску" - пользователь сам решает, когда начать поиск
             }
         elif is_positive and is_short_response and has_product_details:
             # Короткий ответ с характеристиками - это уточнение, а не подтверждение
@@ -2656,7 +2827,9 @@ class DialogTester:
             'какие материалы используются', 'из какого материала', 'какой материал',
             'где производится', 'где изготавливается', 'кто производит', 'какой бренд',
             'что такое', 'расскажи про', 'информация о', 'производство',
-            'какие размеры', 'какие цвета', 'какие варианты'
+            'какие размеры', 'какие цвета', 'какие варианты',
+            'у тебя есть', 'есть ли у вас', 'у вас есть', 'продаете ли вы',
+            'есть ли', 'имеются ли', 'представлены ли'
         ]
         is_informational_question = any(marker in response_lower for marker in informational_question_markers)
         
@@ -2673,12 +2846,38 @@ class DialogTester:
         negative_responses = ['нет', 'не', 'не то', 'неправильно', 'нет, это не то', 'изменить', 'изменения']
         change_responses = ['изменить', 'добавить', 'изменить', 'хочу изменить', 'хочу добавить', 'изменения', 'добавления']
         
-        is_positive = any(pos in response_lower for pos in positive_responses)
+        # УЛУЧШЕНИЕ: Проверяем, содержит ли ответ конкретные характеристики или названия товаров
+        # Если после "да" есть конкретные слова - это уточнение, а не подтверждение
+        # Сначала пытаемся извлечь характеристики из ответа
+        temp_extracted = await self.extractor.extract(user_response, self.context)
+        has_extracted_info = any(
+            v and v.strip() and k != 'exclude_color' and not k.startswith('exclude_')
+            for k, v in temp_extracted.items()
+        )
+        
+        # Проверяем, есть ли в ответе названия товаров или характеристики
+        # Ключевые слова, которые указывают на уточнение (даже если есть "да")
+        # ВАЖНО: Если в ответе есть "или" - это обычно уточнение вариантов
+        has_or_keyword = ' или ' in response_lower or response_lower.startswith('или ') or response_lower.endswith(' или')
+        
+        clarification_keywords = [
+            'кулон', 'цепочка', 'серьги', 'кольцо', 'браслет', 'подвеска',
+            'кружка', 'тарелка', 'блюдо', 'ваза', 'поднос', 'салатник',
+            'пижама', 'халат', 'постельное', 'белье', 'полотенце',
+            'белый', 'красный', 'синий', 'черный', 'зеленый', 'желтый',
+            'серебро', 'золото', 'фарфор', 'стекло', 'хлопок', 'лен',
+            'большой', 'маленький', 'средний', 'квадратный', 'круглый',
+            'украшение', 'украшения'  # Добавлено для контекста "украшение" → "кулон или цепочка"
+        ]
+        has_clarification_keywords = any(keyword in response_lower for keyword in clarification_keywords) or has_or_keyword
+        
+        # Если есть "да" но также есть конкретные характеристики или названия - это уточнение
+        is_positive = any(pos in response_lower for pos in positive_responses) and not (has_extracted_info or has_clarification_keywords)
         is_negative = any(neg in response_lower for neg in negative_responses)
-        is_change = any(change in response_lower for change in change_responses) or not (is_positive or is_negative)
+        is_change = any(change in response_lower for change in change_responses) or (has_extracted_info or has_clarification_keywords) or not (is_positive or is_negative)
         
         if is_positive:
-            # Пользователь подтвердил характеристики
+            # Пользователь подтвердил характеристики (без уточнений)
             print(f"\n[Обработка подтверждения] ✅ Пользователь подтвердил характеристики")
             self.context.pending_clarification = None
             return {
@@ -2698,7 +2897,56 @@ class DialogTester:
             print(f"\n[Извлечение] ⏳ Извлекаю изменения из ответа...")
             extracted_changes = await self.extractor.extract(user_response, self.context)
             
+            # УЛУЧШЕНИЕ: Если изменился name, но новый name семантически связан с текущим - это уточнение
+            # Например: "украшение" → "кулон или цепочка" - это уточнение, а не новый товар
+            current_name = self.context.extracted_fields.get('name', '').lower().strip()
+            new_name = extracted_changes.get('name', '').lower().strip()
+            
+            # Проверяем семантическую связь между текущим и новым name
+            # Если текущий name - общее понятие, а новый - конкретное, это уточнение
+            general_to_specific = {
+                'украшение': ['кулон', 'цепочка', 'серьги', 'кольцо', 'браслет', 'подвеска'],
+                'посуда': ['кружка', 'тарелка', 'блюдо', 'ваза', 'поднос', 'салатник', 'бокал', 'чашка'],
+                'текстиль': ['пижама', 'халат', 'постельное', 'белье', 'полотенце', 'носки'],
+                'декор': ['ваза', 'подсвечник', 'панно', 'картина']
+            }
+            
+            is_name_clarification = False
+            if current_name and new_name:
+                for general, specifics in general_to_specific.items():
+                    if general in current_name:
+                        # Проверяем, содержит ли новый name одно из конкретных значений
+                        # Также обрабатываем "или" - разбиваем на части
+                        new_name_parts = []
+                        if ' или ' in new_name:
+                            new_name_parts = [p.strip() for p in new_name.split(' или ')]
+                        elif 'или ' in new_name:
+                            new_name_parts = [p.strip() for p in new_name.split('или ')]
+                        elif ' или' in new_name:
+                            new_name_parts = [p.strip() for p in new_name.split(' или')]
+                        else:
+                            new_name_parts = [new_name]
+                        
+                        # Проверяем, есть ли хотя бы одно конкретное значение
+                        if any(part in specifics for part in new_name_parts):
+                            is_name_clarification = True
+                            print(f"[Обработка подтверждения] 🔄 Обнаружено уточнение name: '{current_name}' → '{new_name}' (общее → конкретное)")
+                            # Если есть "или", сохраняем оба варианта через запятую или выбираем первый
+                            if len(new_name_parts) > 1:
+                                # Сохраняем первый вариант как основной, остальные можно добавить в features или quantity
+                                extracted_changes['name'] = new_name_parts[0]
+                                if len(new_name_parts) > 1:
+                                    # Добавляем альтернативные варианты в features
+                                    alternatives = ', '.join(new_name_parts[1:])
+                                    current_features = self.context.extracted_fields.get('features', '')
+                                    if current_features:
+                                        extracted_changes['features'] = f"{current_features}, альтернатива: {alternatives}"
+                                    else:
+                                        extracted_changes['features'] = f"альтернатива: {alternatives}"
+                            break
+            
             # C2: Логика накопления exclude_* полей при изменении характеристик (для ответов на подтверждение характеристик)
+            # ВАЖНО: Если name изменился, но это уточнение (общее → конкретное), НЕ добавляем в exclude_name
             for field_name in ['color', 'material', 'size', 'style', 'room', 'purpose']:
                 exclude_field = f'exclude_{field_name}'
                 current_value = self.context.extracted_fields.get(field_name, '')
@@ -2773,41 +3021,78 @@ class DialogTester:
                     "suggested_options": suggested_options
                 }
         else:
-            # Неясный ответ - интерпретируем как изменение (избегаем рекурсии)
-            print(f"\n[Обработка подтверждения] ⚠️  Неясный ответ, интерпретирую как изменение")
+            # Неясный ответ - пытаемся извлечь информацию и интерпретируем как изменение
+            print(f"\n[Обработка подтверждения] ⚠️  Неясный ответ, пытаюсь извлечь информацию и интерпретирую как изменение")
             # Очищаем pending и обрабатываем ответ как изменение
             self.context.pending_clarification = None
+            
+            # Пытаемся извлечь информацию из ответа
             extracted_changes = await self.extractor.extract(user_response, self.context)
-            await self.context.update(extracted_changes, extractor=self.extractor)
+            has_extracted_changes = any(
+                v and v.strip() and k != 'exclude_color' and not k.startswith('exclude_')
+                for k, v in extracted_changes.items()
+            )
             
-            # Предлагаем подтверждение снова
-            confirmation_data = await self.confirmation_generator.generate_confirmation(self.context.extracted_fields)
-            if confirmation_data:
-                confirmation_message = confirmation_data.get('message', '')
-                suggested_options = confirmation_data.get('suggested_options', [])
+            if has_extracted_changes:
+                # Если что-то извлечено - обновляем контекст
+                await self.context.update(extracted_changes, extractor=self.extractor)
+                print(f"\n[Извлечение] Извлеченные изменения из неясного ответа:")
+                print(self._format_extracted_fields(extracted_changes))
+                print(f"\n[Контекст] 📋 Обновленные характеристики:")
+                print(self._format_extracted_fields(self.context.extracted_fields))
+                
+                # Предлагаем подтверждение снова
+                confirmation_data = await self.confirmation_generator.generate_confirmation(self.context.extracted_fields)
+                if confirmation_data:
+                    confirmation_message = confirmation_data.get('message', '')
+                    suggested_options = confirmation_data.get('suggested_options', [])
+                else:
+                    # Если generate_confirmation вернул None, используем базовое форматирование
+                    confirmation_message = self._format_confirmation_message(self.context.extracted_fields)
+                    suggested_options = []
+                    print(f"\n[Система] ⚠️  generate_confirmation вернул None, используем базовое форматирование")
+                
+                print(f"\n[Система] ✅ Предложение подтверждения обновленных характеристик:")
+                print(f"[Система] 💬 {confirmation_message}")
+                if suggested_options:
+                    print(f"[Система] 💡 Варианты ответа: {', '.join(suggested_options)}")
+                
+                self.context.pending_clarification = {
+                    "type": "characteristics_confirmation",
+                    "extracted_fields": self.context.extracted_fields.copy(),
+                    "suggested_options": suggested_options
+                }
+                
+                return {
+                    "type": "characteristics_confirmation",
+                    "message": confirmation_message,
+                    "extracted_fields": self.context.extracted_fields.copy(),
+                    "suggested_options": suggested_options
+                }
             else:
-                # Если generate_confirmation вернул None, используем базовое форматирование
-                confirmation_message = self._format_confirmation_message(self.context.extracted_fields)
-                suggested_options = []
-                print(f"\n[Система] ⚠️  generate_confirmation вернул None, используем базовое форматирование")
-            
-            print(f"\n[Система] ✅ Предложение подтверждения обновленных характеристик:")
-            print(f"[Система] 💬 {confirmation_message}")
-            if suggested_options:
-                print(f"[Система] 💡 Варианты ответа: {', '.join(suggested_options)}")
-            
-            self.context.pending_clarification = {
-                "type": "characteristics_confirmation",
-                "extracted_fields": self.context.extracted_fields.copy(),
-                "suggested_options": suggested_options
-            }
-            
-            return {
-                "type": "characteristics_confirmation",
-                "message": confirmation_message,
-                "extracted_fields": self.context.extracted_fields.copy(),
-                "suggested_options": suggested_options
-            }
+                # Если ничего не извлечено - задаем уточняющий вопрос
+                print(f"\n[Обработка подтверждения] ❓ Не удалось извлечь информацию из ответа → задаем уточняющий вопрос")
+                question = self.extractor.generate_characteristics_clarification_question(self.context.extracted_fields)
+                if question:
+                    print(f"\n[Система] ❓ {question}")
+                    self.context.pending_clarification = {
+                        "type": "characteristics_clarification",
+                        "original_query": user_response,
+                        "question_type": "field_clarification"
+                    }
+                    return {
+                        "type": "needs_characteristics_clarification",
+                        "question": question,
+                        "question_type": "field_clarification",
+                        "extracted_fields": self.context.extracted_fields.copy(),
+                        "message": question
+                    }
+                else:
+                    # Если не удалось сгенерировать вопрос - возвращаем готовность к поиску
+                    return {
+                        "type": "ready_for_search",
+                        "extracted_fields": self.context.extracted_fields.copy()
+                    }
     
     def _has_fallback_clarification_markers(self, query: str) -> bool:
         """Проверка маркеров уточнений как fallback (когда LLM не уверена)"""
@@ -2962,7 +3247,9 @@ class DialogTester:
             'какие материалы используются', 'из какого материала', 'какой материал',
             'где производится', 'где изготавливается', 'кто производит', 'какой бренд',
             'что такое', 'расскажи про', 'информация о', 'производство',
-            'какие размеры', 'какие цвета', 'какие варианты'
+            'какие размеры', 'какие цвета', 'какие варианты',
+            'у тебя есть', 'есть ли у вас', 'у вас есть', 'продаете ли вы',
+            'есть ли', 'имеются ли', 'представлены ли'
         ]
         is_informational_question = any(marker in user_lower_check for marker in informational_question_markers)
         
@@ -3221,23 +3508,68 @@ class DialogTester:
         if intent != 'search_products':
             # C4: Если это list_sections или text_only с высокой уверенностью - не переопределяем контекстом
             if intent in ['list_sections', 'text_only'] and confidence >= 0.8:
-                # Явный запрос на навигацию или информационный вопрос - показываем режим, контекст сохраняется
-                mode_message = self._get_mode_message(intent)
-                print(f"\n[Система] ℹ️  {mode_message}")
+                # Явный запрос на навигацию или информационный вопрос
                 if intent == 'list_sections':
+                    # Для list_sections - показываем режим
+                    mode_message = self._get_mode_message(intent)
+                    print(f"\n[Система] ℹ️  {mode_message}")
                     suggestion = "Контекст предыдущего поиска сохранен. После просмотра разделов вы можете вернуться к поиску товара."
+                    print(f"\n[Система] 💡 {suggestion}")
+                    return {
+                        "type": "non_search_mode",
+                        "intent": intent,
+                        "confidence": confidence,
+                        "message": mode_message,
+                        "suggestion": suggestion
+                    }
                 elif intent == 'text_only':
-                    suggestion = "Контекст предыдущего поиска сохранен. После получения информации вы можете вернуться к поиску товара."
+                    # Для text_only - генерируем ответ через LLM (как в левом виджете)
+                    print(f"\n[Система] 📝 Режим: Текстовый ответ → генерация ответа через LLM")
+                    try:
+                        ai_response = await self._generate_text_response(user_message)
+                        if ai_response:
+                            print(f"\n[Система] ✅ Ответ сгенерирован: {ai_response[:100]}...")
+                            return {
+                                "type": "text_response",
+                                "intent": intent,
+                                "confidence": confidence,
+                                "message": ai_response,
+                                "show_search_button": False
+                            }
+                        else:
+                            # Fallback если генерация не удалась
+                            mode_message = self._get_mode_message(intent)
+                            suggestion = "Контекст предыдущего поиска сохранен. После получения информации вы можете вернуться к поиску товара."
+                            return {
+                                "type": "non_search_mode",
+                                "intent": intent,
+                                "confidence": confidence,
+                                "message": mode_message,
+                                "suggestion": suggestion
+                            }
+                    except Exception as e:
+                        logger.error(f"Ошибка генерации текстового ответа: {e}")
+                        # Fallback при ошибке
+                        mode_message = self._get_mode_message(intent)
+                        suggestion = "Контекст предыдущего поиска сохранен. После получения информации вы можете вернуться к поиску товара."
+                        return {
+                            "type": "non_search_mode",
+                            "intent": intent,
+                            "confidence": confidence,
+                            "message": mode_message,
+                            "suggestion": suggestion
+                        }
                 else:
                     suggestion = "Если вы хотите найти товар, пожалуйста, уточните, что именно вас интересует (например, назовите наименование или категорию товара)."
-                print(f"\n[Система] 💡 {suggestion}")
-                return {
-                    "type": "non_search_mode",
-                    "intent": intent,
-                    "confidence": confidence,
-                    "message": mode_message,
-                    "suggestion": suggestion
-                }
+                    mode_message = self._get_mode_message(intent)
+                    print(f"\n[Система] 💡 {suggestion}")
+                    return {
+                        "type": "non_search_mode",
+                        "intent": intent,
+                        "confidence": confidence,
+                        "message": mode_message,
+                        "suggestion": suggestion
+                    }
             # Если уверенность низкая - проверяем контекст
             elif intent != 'search_products' and self.context.extracted_fields:
                 # Продолжаем проверку контекста (логика ниже)

@@ -112,13 +112,13 @@ class UniversalEmbeddingService:
         self.methods.append(EmbeddingMethod.HASH_FALLBACK)
         logger.info("[OK] Hash fallback доступен")
         
-        # Выбираем основной метод
-        if EmbeddingMethod.SENTENCE_TRANSFORMERS in self.methods:
+        # Выбираем основной метод (приоритет: YandexGPT для совместимости с векторными базами)
+        if EmbeddingMethod.YANDEX_GPT in self.methods:
+            self.primary_method = EmbeddingMethod.YANDEX_GPT
+        elif EmbeddingMethod.SENTENCE_TRANSFORMERS in self.methods:
             self.primary_method = EmbeddingMethod.SENTENCE_TRANSFORMERS
         elif EmbeddingMethod.OPENAI in self.methods:
             self.primary_method = EmbeddingMethod.OPENAI
-        elif EmbeddingMethod.YANDEX_GPT in self.methods:
-            self.primary_method = EmbeddingMethod.YANDEX_GPT
         else:
             self.primary_method = EmbeddingMethod.HASH_FALLBACK
         
@@ -298,7 +298,7 @@ class UniversalEmbeddingService:
             }
         elif self.primary_method == EmbeddingMethod.YANDEX_GPT:
             return {
-                "vector_size": 1024,  # Предполагаемый размер
+                "vector_size": 256,  # YandexGPT text-search-doc возвращает 256 измерений
                 "distance": "Cosine"
             }
         else:
