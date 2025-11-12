@@ -144,11 +144,23 @@ export const useWebSocket = (url, options = {}) => {
       }
 
       try {
+        // Extract the actual message from messageData wrapper
+        const actualMessage = messageData.data || messageData;
         const messageString =
-          typeof messageData === "string"
-            ? messageData
-            : JSON.stringify(messageData.data || messageData);
-
+          typeof actualMessage === "string"
+            ? actualMessage
+            : JSON.stringify(actualMessage);
+        
+        // DEBUG: Log start_search commands
+        if (actualMessage && actualMessage.type === "start_search") {
+          console.log("[useWebSocket] Sending start_search command:", {
+            messageData,
+            actualMessage,
+            messageString,
+            readyState: ws.current.readyState,
+          });
+        }
+        
         ws.current.send(messageString);
         resolve(true);
       } catch (error) {

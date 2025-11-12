@@ -295,6 +295,32 @@ const ProductPrice = styled.div`
   color: ${(props) => props.theme.colors.textSecondary};
 `;
 
+const ProductScores = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: ${(props) => props.theme.spacing.xs};
+  padding-top: ${(props) => props.theme.spacing.xs};
+  border-top: 1px solid ${(props) => props.theme.colors.border};
+`;
+
+const ScoreItem = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: ${(props) => props.theme.fontSizes.xs};
+`;
+
+const ScoreLabel = styled.span`
+  color: ${(props) => props.theme.colors.textSecondary};
+  font-weight: ${(props) => props.theme.fontWeights.normal};
+`;
+
+const ScoreValue = styled.span`
+  color: ${(props) => props.theme.colors.primary};
+  font-weight: ${(props) => props.theme.fontWeights.semibold};
+`;
+
 const ProductActions = styled.div`
   margin-top: auto;
   display: flex;
@@ -344,6 +370,15 @@ const NavName = styled.div`
   font-size: ${(props) => props.theme.fontSizes.sm};
   color: ${(props) => props.theme.colors.text};
   font-weight: ${(props) => props.theme.fontWeights.semibold};
+`;
+
+const ButtonsRow = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${(props) => props.theme.spacing.sm};
+  padding: ${(props) => props.theme.spacing.sm} 0;
+  margin-top: ${(props) => props.theme.spacing.sm};
+  flex-wrap: wrap;
 `;
 
 const ExtractedFieldsContainer = styled.div`
@@ -458,6 +493,33 @@ const shouldGroupWithPrevious = (prev, curr) => {
 // Memoized MessageItem to reduce re-renders
 const MessageItem = React.memo(
   function MessageItem({ message, showAvatar, showTime, onSendMessage, onStartSearch }) {
+    // DEBUG: Log all assistant messages
+    React.useEffect(() => {
+      if (message.type === "assistant") {
+        console.log("[MessageItem] Rendering assistant message", {
+          id: message.id,
+          content: message.content?.substring(0, 50),
+          has_content: !!message.content,
+          has_product_cards: !!message.product_cards,
+          product_cards_count: message.product_cards?.length || 0,
+          showAvatar: showAvatar,
+        });
+      }
+      if (message.type === "dialog_extraction_response") {
+        // Import here to avoid circular dependencies
+        import("../utils/frontendLogger").then(({ frontendLogger }) => {
+          frontendLogger.debug("Rendering dialog_extraction_response", {
+            id: message.id,
+            content: message.content,
+            content_length: message.content?.length,
+            has_content: !!message.content,
+            message_metadata: message.message_metadata,
+            full_message: message,
+          });
+        });
+      }
+    }, [message.id, message.type, message.content]);
+    
     // normalize navigation items to support both legacy map and new {name,url} object
     const navigationItems = React.useMemo(() => {
       const nav = message.navigation_info;
@@ -532,10 +594,10 @@ const MessageItem = React.memo(
             </MessageTime>
           )}
 
-          {/* Render product cards if present */}
+          {/* Render product cards if present - ограничиваем до 4 товаров */}
           {message.product_cards && Array.isArray(message.product_cards) && (
             <ProductCardsRow role="list">
-              {message.product_cards.map((card) => (
+              {message.product_cards.slice(0, 4).map((card) => (
                 <ProductCard key={card.id} role="listitem">
                   <ProductImageWrapper>
                     {card.image_url ? (
@@ -555,6 +617,24 @@ const MessageItem = React.memo(
                       <ProductPrice>
                         {card.price} {card.currency || "RUB"}
                       </ProductPrice>
+                    )}
+                    {/* Отображаем scores если они есть */}
+                    {((card.vector_score !== undefined && card.vector_score !== null && typeof card.vector_score === 'number') ||
+                      (card.bm25_score !== undefined && card.bm25_score !== null && typeof card.bm25_score === 'number')) && (
+                      <ProductScores>
+                        {card.vector_score !== undefined && card.vector_score !== null && typeof card.vector_score === 'number' && (
+                          <ScoreItem>
+                            <ScoreLabel>Vector:</ScoreLabel>
+                            <ScoreValue>{card.vector_score.toFixed(3)}</ScoreValue>
+                          </ScoreItem>
+                        )}
+                        {card.bm25_score !== undefined && card.bm25_score !== null && typeof card.bm25_score === 'number' && (
+                          <ScoreItem>
+                            <ScoreLabel>BM25:</ScoreLabel>
+                            <ScoreValue>{card.bm25_score.toFixed(3)}</ScoreValue>
+                          </ScoreItem>
+                        )}
+                      </ProductScores>
                     )}
                     <ProductActions>
                       <ViewButton
@@ -616,25 +696,70 @@ const MessageItem = React.memo(
           {/* Render extracted fields and search button for dialog_extraction_response */}
           {message.type === "dialog_extraction_response" && (
             <>
-              {message.message_metadata?.extracted_fields && (
-                <ExtractedFieldsContainer>
-                  <ExtractedFieldsTitle>Найденные характеристики:</ExtractedFieldsTitle>
-                  <ExtractedFieldsList>
-                    {Object.entries(message.message_metadata.extracted_fields)
-                      .filter(([key, value]) => value && value.trim() && !key.startsWith("exclude_"))
-                      .map(([key, value]) => (
-                        <ExtractedFieldItem key={key}>
-                          <span style={{ fontWeight: "500" }}>{key}:</span>
-                          <span>{value}</span>
-                        </ExtractedFieldItem>
-                      ))}
-                  </ExtractedFieldsList>
-                </ExtractedFieldsContainer>
-              )}
-              {message.message_metadata?.show_search_button && onStartSearch && (
-                <SearchButton onClick={() => onStartSearch()} />
+              {/* Убрали дублирующий блок "Найденные характеристики" - информация уже в основном сообщении */}
+              {/* DEBUG: Log button rendering conditions */}
+              {(() => {
+                const shouldShow = message.message_metadata?.show_search_button;
+                const hasCallback = !!onStartSearch;
+                if (message.type === "dialog_extraction_response") {
+                  import("../utils/frontendLogger").then(({ frontendLogger }) => {
+                    frontendLogger.debug("Checking search button visibility", {
+                      message_id: message.id,
+                      show_search_button: shouldShow,
+                      has_onStartSearch: hasCallback,
+                      message_metadata: message.message_metadata,
+                      will_render: shouldShow && hasCallback,
+                    });
+                  });
+                }
+                return null;
+              })()}
+              {/* Render buttons: search and clear context */}
+              {message.message_metadata?.show_search_button && (
+                <ButtonsRow>
+                  {onStartSearch && (
+                    <SearchButton 
+                      onClick={() => onStartSearch()} 
+                      small={true}
+                      containerProps={{ padding: "0", marginTop: "0" }}
+                    >
+                      Начать поиск
+                    </SearchButton>
+                  )}
+                  {onSendMessage && (
+                    <SearchButton 
+                      onClick={() => {
+                        if (onSendMessage) {
+                          onSendMessage("/clear_context");
+                        }
+                      }}
+                      variant="secondary"
+                      small={true}
+                      containerProps={{ padding: "0", marginTop: "0" }}
+                    >
+                      Очистить
+                    </SearchButton>
+                  )}
+                </ButtonsRow>
               )}
             </>
+          )}
+
+          {/* Render clear context button for confirm_clear_context messages */}
+          {message.type === "confirm_clear_context" && (
+            <ButtonsRow>
+              <SearchButton 
+                onClick={() => {
+                  if (onSendMessage) {
+                    onSendMessage("/clear_context");
+                  }
+                }}
+                small={true}
+                containerProps={{ padding: "0", marginTop: "0" }}
+              >
+                Очистить и начать новый поиск
+              </SearchButton>
+            </ButtonsRow>
           )}
 
           {/* time now rendered inside bubble */}
@@ -855,6 +980,12 @@ const MessageList = ({
   // Build rendered list with grouping flags
   // Determine which slice of messages to render (last N by default)
   const displayedMessages = messages.slice(visibleStart);
+  console.log("[MessageList] Rendering messages", {
+    total_messages: messages.length,
+    visible_start: visibleStart,
+    displayed_count: displayedMessages.length,
+    displayed_types: displayedMessages.map(m => ({ type: m.type, id: m.id, has_content: !!m.content })),
+  });
   const rendered = [];
   for (let i = 0; i < displayedMessages.length; i++) {
     const msg = displayedMessages[i];
@@ -863,12 +994,23 @@ const MessageList = ({
     // real previous message in the full array to preserve grouping behavior
     const realPrev = i === 0 ? messages[visibleStart - 1] : prev;
     const grouped = shouldGroupWithPrevious(realPrev, msg);
+    console.log("[MessageList] Rendering message item", {
+      index: i,
+      id: msg.id,
+      type: msg.type,
+      has_content: !!msg.content,
+      content_preview: msg.content?.substring(0, 50),
+      has_product_cards: !!msg.product_cards,
+      product_cards_count: msg.product_cards?.length || 0,
+      grouped: grouped,
+    });
     rendered.push(
       <MessageItem
         key={msg.id}
         message={msg}
         showAvatar={!grouped}
         showTime={!grouped}
+        onSendMessage={onSendMessage}
         onStartSearch={onStartSearch}
       />
     );

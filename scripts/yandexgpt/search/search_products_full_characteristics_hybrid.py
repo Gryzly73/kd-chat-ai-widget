@@ -27,6 +27,28 @@ from dotenv import load_dotenv
 import pymysql
 from pymysql.cursors import DictCursor
 
+# Для исправления опечаток
+try:
+    from Levenshtein import distance as levenshtein_distance
+except ImportError:
+    # Fallback на простую реализацию, если библиотека не установлена
+    def levenshtein_distance(s1: str, s2: str) -> int:
+        """Простая реализация расстояния Левенштейна"""
+        if len(s1) < len(s2):
+            return levenshtein_distance(s2, s1)
+        if len(s2) == 0:
+            return len(s1)
+        previous_row = range(len(s2) + 1)
+        for i, c1 in enumerate(s1):
+            current_row = [i + 1]
+            for j, c2 in enumerate(s2):
+                insertions = previous_row[j + 1] + 1
+                deletions = current_row[j] + 1
+                substitutions = previous_row[j] + (c1 != c2)
+                current_row.append(min(insertions, deletions, substitutions))
+            previous_row = current_row
+        return previous_row[-1]
+
 # Загружаем переменные
 load_dotenv()
 
@@ -120,6 +142,60 @@ class FullCharacteristicsHybridSearch:
             return ""
 
     # ------------ категории из БД и нормализация -------------
+    def _find_category_with_typos(self, category: str, db_categories: List[str], max_distance: int = 3) -> Optional[str]:
+        """
+        Найти категорию в БД с учетом опечаток (расстояние Левенштейна)
+        
+        Args:
+            category: Категория для поиска
+            db_categories: Список категорий из БД
+            max_distance: Максимальное расстояние Левенштейна (2-3 символа)
+            
+        Returns:
+            Найденная категория из БД или None
+        """
+        if not category:
+            return None
+        
+        category_lower = category.lower().strip()
+        best_match = None
+        min_distance = float('inf')
+        
+        for db_cat in db_categories:
+            db_cat_lower = db_cat.lower()
+            
+            # Точное совпадение (с учетом регистра)
+            if category_lower == db_cat_lower:
+                return db_cat
+            
+            # Проверка вхождения
+            if category_lower in db_cat_lower or db_cat_lower in category_lower:
+                return db_cat
+            
+            # Проверка расстояния Левенштейна
+            distance = levenshtein_distance(category_lower, db_cat_lower)
+            if distance <= max_distance and distance < min_distance:
+                min_distance = distance
+                best_match = db_cat
+        
+        if best_match:
+            logger.info(f"[CATEGORY] Категория '{category}' найдена с опечаткой как '{best_match}' (расстояние: {min_distance})")
+            return best_match
+        
+        return None
+    
+    def _get_category_synonyms(self) -> Dict[str, List[str]]:
+        """Получить словарь синонимов категорий"""
+        return {
+            "текстиль": ["текстиль", "постельное белье", "белье", "пижама", "костюм", "носки", "полотенце"],
+            "посуда": ["посуда", "тарелка", "кружка", "блюдо", "чашка", "чайная пара", "сковорода", "кастрюля"],
+            "декор": ["декор", "ваза", "свеча", "подсвечник", "панно", "картина"],
+            "аксессуары": ["аксессуары", "сумка", "рюкзак", "кошелек"],
+            "мебель": ["мебель", "стол", "стул", "диван", "кровать", "шкаф"],
+            "Блюда": ["блюдо", "блюда", "тарелка", "сервиз"],
+            "Бокалы для вина и шампанского": ["бокал", "бокалы", "фужер", "фужеры", "вино", "шампанское"],
+        }
+    
     def normalize_category(self, llm_category: str, name: str, db_categories: List[str]) -> str:
         """
         Нормализовать категорию: проверить в БД, найти по синонимам, определить по name
@@ -145,12 +221,7 @@ class FullCharacteristicsHybridSearch:
                     return db_category
         
         # 3. Проверяем синонимы категорий
-        category_synonyms = {
-            "текстиль": ["текстиль", "постельное белье", "белье", "пижама", "костюм"],
-            "посуда": ["посуда", "тарелка", "кружка", "блюдо", "чашка", "чайная пара"],
-            "декор": ["декор", "ваза", "свеча", "подсвечник"],
-            "аксессуары": ["аксессуары", "сумка", "рюкзак"]
-        }
+        category_synonyms = self._get_category_synonyms()
         
         search_text = (llm_category + " " + name).lower()
         for cat, synonyms in category_synonyms.items():
@@ -804,14 +875,16 @@ class FullCharacteristicsHybridSearch:
             logger.error(f"[EMBEDDING] Ошибка генерации эмбединга: {e}")
             return []
 
-    async def vector_search(self, query: str, limit: int = 10, collection_name: Optional[str] = None) -> List[Dict[str, Any]]:
+    async def vector_search(self, query: str, limit: int = 10, collection_name: Optional[str] = None, 
+                          category_filter: Optional[str] = None) -> List[Dict[str, Any]]:
         """
-        Векторный поиск в указанной коллекции
+        Векторный поиск в указанной коллекции с возможностью фильтрации по категории
         
         Args:
             query: Структурированный запрос для поиска
             limit: Максимальное количество результатов
             collection_name: Имя коллекции (если None, используется self.collection_name)
+            category_filter: Категория для фильтрации (с учетом вариаций и синонимов)
         """
         try:
             emb = await self.generate_query_embedding(query)
@@ -822,20 +895,89 @@ class FullCharacteristicsHybridSearch:
             target_collection = collection_name or self.collection_name
             
             search_data = {"vector": emb, "limit": limit * 2, "with_payload": True}
+            
+            # Добавляем фильтр по категории, если указан
+            if category_filter:
+                # Получаем список категорий из БД для проверки синонимов
+                db_categories = self.load_categories_from_db()
+                category_synonyms = self._get_category_synonyms()
+                
+                # Нормализуем категорию (с учетом синонимов и опечаток)
+                normalized_category = self.normalize_category(category_filter, "", db_categories)
+                
+                if normalized_category:
+                    # Собираем все возможные варианты категории (сама категория + синонимы)
+                    category_variants = [normalized_category]
+                    if normalized_category in category_synonyms:
+                        category_variants.extend(category_synonyms[normalized_category])
+                    
+                    # Создаем фильтр для Qdrant (должна совпадать хотя бы одна из вариаций)
+                    # Используем should для "или" условия
+                    filter_conditions = []
+                    for variant in category_variants:
+                        filter_conditions.append({
+                            "key": "category_name",
+                            "match": {"value": variant}
+                        })
+                    
+                    if filter_conditions:
+                        # Если одна категория - используем must, если несколько - should
+                        if len(filter_conditions) == 1:
+                            search_data["filter"] = {
+                                "must": filter_conditions
+                            }
+                        else:
+                            search_data["filter"] = {
+                                "should": filter_conditions,
+                                "min_count": 1  # Хотя бы одно условие должно выполниться
+                            }
+                        logger.info(f"[VECTOR] Применен фильтр по категории: {normalized_category} (варианты: {category_variants})")
+                        logger.debug(f"[VECTOR] Filter data: {search_data.get('filter')}")
+            
             resp = requests.post(f"{self.qdrant_url}/collections/{target_collection}/points/search", json=search_data, timeout=10)
+            resp_data = resp.json() if resp.status_code == 200 else {}
+            results = resp_data.get('result', [])
+            logger.debug(f"[VECTOR] Qdrant response status: {resp.status_code}, results count: {len(results)}")
+            
+            # Логируем информацию о фильтре и результатах
+            if category_filter:
+                logger.info(f"[VECTOR] Поиск с фильтром по категории '{category_filter}' в коллекции '{target_collection}': найдено {len(results)} результатов")
+                if results:
+                    # Логируем первые несколько результатов для диагностики
+                    for idx, item in enumerate(results[:3]):
+                        score = item.get('score', 0.0)
+                        payload = item.get('payload', {})
+                        pid = payload.get('product_id')
+                        cat_name = payload.get('category_name', 'N/A')
+                        logger.debug(f"[VECTOR] Result {idx}: product_id={pid}, score={score:.4f}, category={cat_name}")
+                else:
+                    logger.warning(f"[VECTOR] Фильтр по категории '{category_filter}' не вернул результатов. Пробуем поиск без фильтра как fallback.")
+                    # Fallback: пробуем поиск без фильтра по категории
+                    search_data_fallback = {"vector": emb, "limit": limit * 2, "with_payload": True}
+                    resp_fallback = requests.post(f"{self.qdrant_url}/collections/{target_collection}/points/search", json=search_data_fallback, timeout=10)
+                    if resp_fallback.status_code == 200:
+                        results_fallback = resp_fallback.json().get('result', [])
+                        logger.info(f"[VECTOR] Fallback поиск без фильтра вернул {len(results_fallback)} результатов")
+                        if results_fallback:
+                            results = results_fallback
+                            resp = resp_fallback
+                    else:
+                        logger.warning(f"[VECTOR] Fallback поиск также не удался: {resp_fallback.status_code}")
+            
             if resp.status_code != 200:
                 if resp.status_code == 404:
                     logger.warning(f"[VECTOR] Коллекция {target_collection} не найдена (404)")
                 else:
                     logger.warning(f"[VECTOR] Ошибка поиска в коллекции {target_collection}: {resp.status_code} - {resp.text}")
                 return []
-            results = resp.json().get('result', [])
+            
             seen = set()
             uniq = []
             for item in results:
                 pid = item.get('payload', {}).get('product_id')
                 if pid and pid not in seen:
                     seen.add(pid)
+                    # Сохраняем score из Qdrant в поле score (будет использовано как vector_score)
                     uniq.append(item)
             return uniq[:limit]
         except Exception as e:
@@ -1095,9 +1237,44 @@ class FullCharacteristicsHybridSearch:
             """
             params = [query_terms, query_terms]
             
-            # Если есть валидированная категория - добавляем буст, но не жесткий фильтр
-            # (жесткий фильтр может исключить релевантные товары, если категория в БД отличается от извлеченной)
-            # Вместо этого будем использовать буст в нормализации score
+            # Если есть валидированная категория - добавляем жесткий фильтр по категории
+            # Нормализуем категорию для сравнения с БД
+            if validated_category:
+                db_categories = self.load_categories_from_db()
+                normalized_category = self.normalize_category(validated_category, "", db_categories)
+                
+                # Если нормализация не дала результата, пробуем найти категорию по частичному совпадению
+                if not normalized_category:
+                    validated_lower = validated_category.lower().strip()
+                    for db_cat in db_categories:
+                        if validated_lower in db_cat.lower() or db_cat.lower() in validated_lower:
+                            normalized_category = db_cat
+                            logger.info(f"[BM25] Категория '{validated_category}' найдена по частичному совпадению: '{normalized_category}'")
+                            break
+                
+                if normalized_category:
+                    # Получаем синонимы категории
+                    category_synonyms = self._get_category_synonyms()
+                    category_variants = [normalized_category]
+                    if normalized_category in category_synonyms:
+                        category_variants.extend(category_synonyms[normalized_category])
+                    
+                    # Создаем условие для фильтрации по категории (с учетом синонимов)
+                    # Используем LIKE для частичного совпадения (регистронезависимо)
+                    category_conditions = []
+                    for variant in category_variants:
+                        # Точное совпадение (регистронезависимо)
+                        category_conditions.append("LOWER(category_name) = LOWER(%s)")
+                        params.append(variant)
+                        # Частичное совпадение (на случай, если в БД категория записана по-другому)
+                        category_conditions.append("LOWER(category_name) LIKE LOWER(%s)")
+                        params.append(f"%{variant}%")
+                    
+                    if category_conditions:
+                        sql += " AND (" + " OR ".join(category_conditions) + ")"
+                        logger.info(f"[BM25] Применен фильтр по категории: {normalized_category} (варианты: {category_variants})")
+                        logger.debug(f"[BM25] SQL with filter: {sql[:200]}...")
+                        logger.debug(f"[BM25] Filter params: {params[-len(category_conditions)*2:]}")
             
             sql += " ORDER BY bm25_score DESC LIMIT %s"
             params.append(limit * 2)
@@ -1105,9 +1282,33 @@ class FullCharacteristicsHybridSearch:
             cursor.execute(sql, params)
             results = cursor.fetchall()
             
+            logger.debug(f"[BM25] Query returned {len(results)} results")
+            if validated_category and normalized_category:
+                logger.debug(f"[BM25] Filtered by category: {normalized_category}, found {len(results)} results")
+            
             # Нормализуем BM25 score и применяем правила
             if not results:
-                return []
+                logger.warning(f"[BM25] No results found for query: {structured_query[:100]}... with category filter: {normalized_category if validated_category else 'none'}")
+                # Если фильтр по категории не дал результатов, пробуем без фильтра (fallback)
+                if validated_category and normalized_category:
+                    logger.info(f"[BM25] Retrying search without category filter as fallback")
+                    # Повторяем запрос без фильтра по категории
+                    sql_no_filter = """
+                    SELECT 
+                        product_id,
+                        product_name,
+                        category_name,
+                        structured_text,
+                        MATCH(structured_text) AGAINST(%s IN NATURAL LANGUAGE MODE) AS bm25_score
+                    FROM temp_product_structured_text
+                    WHERE MATCH(structured_text) AGAINST(%s IN NATURAL LANGUAGE MODE)
+                    ORDER BY bm25_score DESC LIMIT %s
+                    """
+                    cursor.execute(sql_no_filter, [query_terms, query_terms, limit * 2])
+                    results = cursor.fetchall()
+                    logger.info(f"[BM25] Fallback search (without category filter) returned {len(results)} results")
+                if not results:
+                    return []
             
             max_score = float(results[0].get('bm25_score', 1) or 1)
             if max_score == 0:
@@ -1717,7 +1918,11 @@ class FullCharacteristicsHybridSearch:
                 test_resp = requests.get(f"{self.qdrant_url}/collections/{current_collection}", timeout=5)
                 if test_resp.status_code == 200:
                     collection_found = True
-                    vector_results = await self.vector_search(current_query, limit, collection_name=current_collection)
+                    # Передаем категорию для фильтрации, если она определена
+                    vector_results = await self.vector_search(
+                        current_query, limit, collection_name=current_collection, 
+                        category_filter=category if category else None
+                    )
                 else:
                     logger.warning(f"[VECTOR] Коллекция {current_collection} не доступна ({test_resp.status_code})")
             except Exception as e:
@@ -1765,7 +1970,11 @@ class FullCharacteristicsHybridSearch:
                             collection if coll_name == "product_embeddings_comprehensive" else "",
                             quantity if coll_name == "product_embeddings_comprehensive" else ""
                         )
-                        vector_results = await self.vector_search(fallback_query, limit, collection_name=coll_name)
+                        # Передаем категорию для фильтрации, если она определена
+                        vector_results = await self.vector_search(
+                            fallback_query, limit, collection_name=coll_name,
+                            category_filter=category if category else None
+                        )
                         if vector_results:
                             # Обновляем выбранную коллекцию и структурированный запрос
                             selected_collection = coll_name

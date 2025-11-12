@@ -57,6 +57,12 @@ class ProductCard(BaseModel):
     )
     brand: Optional[str] = Field(None, description="Product brand")
     category: Optional[str] = Field(None, description="Product category")
+    vector_score: Optional[float] = Field(
+        None, description="Vector search relevance score"
+    )
+    bm25_score: Optional[float] = Field(
+        None, description="BM25 keyword search relevance score"
+    )
 
 
 class ChatSessionBase(BaseModel):

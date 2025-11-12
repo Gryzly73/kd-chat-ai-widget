@@ -218,6 +218,10 @@
             <span class="metric-value" id="vector-search-time">-</span>
           </div>
           <div class="metric-item">
+            <span class="metric-label">Avg Response Time:</span>
+            <span class="metric-value" id="vector-response-time">-</span>
+          </div>
+          <div class="metric-item">
             <span class="metric-label">Avg Vector Score:</span>
             <span class="metric-value" id="vector-score">-</span>
           </div>
@@ -286,13 +290,17 @@
       function updateMySQLMetrics(data) {
         console.log("MySQL metrics data:", data); // Debug log
         
-        // Data comes in format: { type: "ai_response", metadata: { search_time, ... }, product_cards: [...] }
+        // Data comes in format: { type: "ai_response", metadata: { search_time, response_time, ... }, product_cards: [...] }
         const metadata = data.metadata || {};
         const searchTime = metadata.search_time;
+        const responseTime = metadata.response_time;
         const productCards = data.product_cards || [];
         
         if (searchTime !== undefined && searchTime !== null) {
           mysqlMetrics.searchTimes.push(searchTime);
+        }
+        if (responseTime !== undefined && responseTime !== null) {
+          mysqlMetrics.responseTimes.push(responseTime);
         }
         if (productCards && productCards.length > 0) {
           mysqlMetrics.productsFound.push(productCards.length);
@@ -305,15 +313,19 @@
       function updateVectorMetrics(data) {
         console.log("Vector metrics data:", data); // Debug log
         
-        // Data comes in format: { type: "ai_response", metadata: { search_time, vector_score, bm25_score, ... }, product_cards: [...] }
-        const metadata = data.metadata || {};
+        // Data comes in format: { type: "ai_response" or "dialog_extraction_response", metadata: { search_time, response_time, vector_score, bm25_score, ... }, product_cards: [...] }
+        const metadata = data.metadata || data.message_metadata || {};
         const searchTime = metadata.search_time;
+        const responseTime = metadata.response_time;
         const vectorScore = metadata.vector_score;
         const bm25Score = metadata.bm25_score;
         const productCards = data.product_cards || [];
         
         if (searchTime !== undefined && searchTime !== null) {
           vectorMetrics.searchTimes.push(searchTime);
+        }
+        if (responseTime !== undefined && responseTime !== null) {
+          vectorMetrics.responseTimes.push(responseTime);
         }
         if (vectorScore !== undefined && vectorScore !== null) {
           vectorMetrics.vectorScores.push(vectorScore);
@@ -352,6 +364,14 @@
             metrics.searchTimes.length;
           document.getElementById(`${prefix}-search-time`).textContent =
             `${avgTime.toFixed(3)}s`;
+        }
+
+        if (type === "vector" && metrics.responseTimes.length > 0) {
+          const avgResponseTime =
+            metrics.responseTimes.reduce((a, b) => a + b, 0) /
+            metrics.responseTimes.length;
+          document.getElementById("vector-response-time").textContent =
+            `${avgResponseTime.toFixed(3)}s`;
         }
 
         if (type === "vector") {

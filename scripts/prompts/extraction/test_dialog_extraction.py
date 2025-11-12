@@ -1501,6 +1501,37 @@ class DialogTester:
             lines.append(f"  - {key}: {value}")
         return "\n".join(lines)
     
+    def _format_confirmation_message(self, extracted_fields: Dict[str, str]) -> str:
+        """Форматировать базовое сообщение для подтверждения характеристик"""
+        filled = {k: v for k, v in extracted_fields.items() if v and v.strip() and not k.startswith('exclude_')}
+        if not filled:
+            return "Я подготовил для вас поиск. Правильно ли я описал ваши требования? Хотите ли вы что-то изменить или добавить?"
+        
+        # Маппинг полей на читаемые названия
+        field_names = {
+            "name": "Товар",
+            "category": "Категория",
+            "purpose": "Назначение",
+            "occasion": "Событие",
+            "room": "Помещение",
+            "color": "Цвет",
+            "material": "Материал",
+            "size": "Размер",
+            "style": "Стиль",
+            "collection": "Коллекция",
+            "quantity": "Количество",
+            "design_details": "Детали дизайна",
+            "features": "Особенности",
+        }
+        
+        lines = ["Я подготовил для вас поиск с такими характеристиками:\n"]
+        for key, value in filled.items():
+            field_name = field_names.get(key, key)
+            lines.append(f"{field_name}: {value}")
+        
+        lines.append("\nПравильно ли я описал ваши требования? Хотите ли вы что-то изменить или добавить?")
+        return "\n".join(lines)
+    
     def mark_search_completed(self):
         """Отметить, что поиск завершен (для предложения уточнить характеристики после результата)"""
         self.context.search_completed = True
@@ -2718,42 +2749,11 @@ class DialogTester:
                 if confirmation_data:
                     confirmation_message = confirmation_data.get('message', '')
                     suggested_options = confirmation_data.get('suggested_options', [])
-                    
-                    print(f"\n[Система] ✅ Предложение подтверждения обновленных характеристик:")
-                    print(f"[Система] 💬 {confirmation_message}")
-                    if suggested_options:
-                        print(f"[Система] 💡 Варианты ответа: {', '.join(suggested_options)}")
-                    
-                    self.context.pending_clarification = {
-                        "type": "characteristics_confirmation",
-                        "extracted_fields": self.context.extracted_fields.copy(),
-                        "suggested_options": suggested_options
-                    }
-                    
-                    return {
-                        "type": "characteristics_confirmation",
-                        "message": confirmation_message,
-                        "extracted_fields": self.context.extracted_fields.copy(),
-                        "suggested_options": suggested_options
-                    }
                 else:
-                    return {
-                        "type": "ready_for_search",
-                        "extracted_fields": self.context.extracted_fields.copy()
-                    }
-        else:
-            # Неясный ответ - интерпретируем как изменение (избегаем рекурсии)
-            print(f"\n[Обработка подтверждения] ⚠️  Неясный ответ, интерпретирую как изменение")
-            # Очищаем pending и обрабатываем ответ как изменение
-            self.context.pending_clarification = None
-            extracted_changes = await self.extractor.extract(user_response, self.context)
-            await self.context.update(extracted_changes, extractor=self.extractor)
-            
-            # Предлагаем подтверждение снова
-            confirmation_data = await self.confirmation_generator.generate_confirmation(self.context.extracted_fields)
-            if confirmation_data:
-                confirmation_message = confirmation_data.get('message', '')
-                suggested_options = confirmation_data.get('suggested_options', [])
+                    # Если generate_confirmation вернул None, используем базовое форматирование
+                    confirmation_message = self._format_confirmation_message(self.context.extracted_fields)
+                    suggested_options = []
+                    print(f"\n[Система] ⚠️  generate_confirmation вернул None, используем базовое форматирование")
                 
                 print(f"\n[Система] ✅ Предложение подтверждения обновленных характеристик:")
                 print(f"[Система] 💬 {confirmation_message}")
@@ -2772,11 +2772,42 @@ class DialogTester:
                     "extracted_fields": self.context.extracted_fields.copy(),
                     "suggested_options": suggested_options
                 }
+        else:
+            # Неясный ответ - интерпретируем как изменение (избегаем рекурсии)
+            print(f"\n[Обработка подтверждения] ⚠️  Неясный ответ, интерпретирую как изменение")
+            # Очищаем pending и обрабатываем ответ как изменение
+            self.context.pending_clarification = None
+            extracted_changes = await self.extractor.extract(user_response, self.context)
+            await self.context.update(extracted_changes, extractor=self.extractor)
+            
+            # Предлагаем подтверждение снова
+            confirmation_data = await self.confirmation_generator.generate_confirmation(self.context.extracted_fields)
+            if confirmation_data:
+                confirmation_message = confirmation_data.get('message', '')
+                suggested_options = confirmation_data.get('suggested_options', [])
             else:
-                return {
-                    "type": "ready_for_search",
-                    "extracted_fields": self.context.extracted_fields.copy()
-                }
+                # Если generate_confirmation вернул None, используем базовое форматирование
+                confirmation_message = self._format_confirmation_message(self.context.extracted_fields)
+                suggested_options = []
+                print(f"\n[Система] ⚠️  generate_confirmation вернул None, используем базовое форматирование")
+            
+            print(f"\n[Система] ✅ Предложение подтверждения обновленных характеристик:")
+            print(f"[Система] 💬 {confirmation_message}")
+            if suggested_options:
+                print(f"[Система] 💡 Варианты ответа: {', '.join(suggested_options)}")
+            
+            self.context.pending_clarification = {
+                "type": "characteristics_confirmation",
+                "extracted_fields": self.context.extracted_fields.copy(),
+                "suggested_options": suggested_options
+            }
+            
+            return {
+                "type": "characteristics_confirmation",
+                "message": confirmation_message,
+                "extracted_fields": self.context.extracted_fields.copy(),
+                "suggested_options": suggested_options
+            }
     
     def _has_fallback_clarification_markers(self, query: str) -> bool:
         """Проверка маркеров уточнений как fallback (когда LLM не уверена)"""

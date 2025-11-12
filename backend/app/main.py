@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.chat import router as chat_router_v1
 from app.api.v1.health import router as health_router_v1
 from app.api.v1.ws import router as ws_router_v1
+from app.api.v1.frontend_logs import router as frontend_logs_router_v1
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.database.connection import close_db, init_db
@@ -85,6 +86,7 @@ app.add_middleware(
 app.include_router(chat_router_v1, prefix=f"/api/v1")
 app.include_router(ws_router_v1, prefix=f"/api/v1")
 app.include_router(health_router_v1, prefix=f"/api/v1")
+app.include_router(frontend_logs_router_v1, prefix=f"/api/v1")
 
 
 # Health check endpoint

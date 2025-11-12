@@ -20,6 +20,9 @@ class DialogContext:
         self.search_completed: bool = False  # Флаг завершения поиска
         self.max_history_size: int = 5  # Максимальное количество сообщений в истории
         self.last_activity: datetime = datetime.now()  # Время последней активности
+        self.pending_new_search_message: Optional[str] = None  # Сообщение пользователя, которое нужно обработать после очистки контекста
+        self.explicitly_cleared: bool = False  # Флаг явной очистки контекста (через /clear_context)
+        self.last_clear_timestamp: Optional[datetime] = None  # Время последней явной очистки
 
     def update_activity(self):
         """Обновить время последней активности"""
@@ -155,14 +158,32 @@ class DialogContext:
 
         return f"Предыдущие данные:\n{json.dumps(filled, ensure_ascii=False, indent=2)}"
 
-    def clear(self):
-        """Очистить контекст"""
+    def clear(self, explicit_clear: bool = False):
+        """Очистить контекст
+        
+        Args:
+            explicit_clear: Если True, это явная очистка (через /clear_context), 
+                          при которой нужно игнорировать всю предыдущую историю
+        """
         self.extracted_fields = {}
         self.conversation_history = []
         self.questions_asked = []
         self.pending_clarification = None
         self.search_completed = False
         self.last_activity = datetime.now()
+        
+        if explicit_clear:
+            # При явной очистке устанавливаем флаг и сохраняем время очистки
+            self.explicitly_cleared = True
+            self.last_clear_timestamp = datetime.now()
+            # При явной очистке НЕ сохраняем pending_new_search_message
+            self.pending_new_search_message = None
+            logger.info(f"Context explicitly cleared at {self.last_clear_timestamp.isoformat()}")
+        else:
+            # При обычной очистке (например, при новом запросе) сбрасываем флаг
+            self.explicitly_cleared = False
+            self.last_clear_timestamp = None
+            # НЕ очищаем pending_new_search_message - он будет использован после очистки
 
     def has_name_or_category(self) -> bool:
         """Проверить наличие name или category"""
@@ -236,6 +257,19 @@ class DialogContext:
         Returns:
             Список последних сообщений
         """
+        # Если контекст был явно очищен, возвращаем только сообщения после очистки
+        if self.explicitly_cleared and self.last_clear_timestamp:
+            filtered_history = [
+                entry for entry in self.conversation_history
+                if entry.get("timestamp") and 
+                datetime.fromisoformat(entry["timestamp"]) >= self.last_clear_timestamp
+            ]
+            return (
+                filtered_history[-n:]
+                if len(filtered_history) >= n
+                else filtered_history
+            )
+        
         return (
             self.conversation_history[-n:]
             if len(self.conversation_history) >= n
@@ -251,6 +285,7 @@ class DialogContext:
         Returns:
             Текстовое представление истории диалога
         """
+        # get_recent_history уже учитывает explicitly_cleared и возвращает только сообщения после очистки
         recent = self.get_recent_history(n)
         if not recent:
             return "Истории диалога нет."

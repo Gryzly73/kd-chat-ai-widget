@@ -406,6 +406,14 @@ class AIRequestHandler:
                         break
             else:
                 # Use MySQL search (default)
+                # Устанавливаем лимит по умолчанию, если не указан
+                if not products_query.get("limit"):
+                    products_query["limit"] = 10  # Ограничиваем до 10 товаров по умолчанию
+                    logger.debug(
+                        "No limit specified, setting default limit to 10",
+                        extra={"query": products_query},
+                    )
+                
                 async for mysql_db in mysql_db_provider():
                     logger.debug(
                         "Calling product_service.search_products",
@@ -414,6 +422,14 @@ class AIRequestHandler:
                     product_cards = await self.product_service.search_products(
                         mysql_db, products_query
                     )
+                    
+                    # Дополнительное ограничение на случай, если SQL не применил лимит
+                    if len(product_cards) > 10:
+                        logger.info(
+                            f"Limiting product cards from {len(product_cards)} to 10",
+                            extra={"original_count": len(product_cards)},
+                        )
+                        product_cards = product_cards[:10]
                     if not product_cards:
                         fallback_keywords = None
                         if isinstance(products_query, dict):

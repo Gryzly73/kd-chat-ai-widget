@@ -53,15 +53,29 @@ async def websocket_handler(
     async def _run_ai_task(messages_for_ai: List[dict]) -> None:
         """Run AI orchestration and send result to session safely."""
         try:
+            logger.info(
+                "Starting _run_ai_task",
+                session_id=session_id,
+                search_mode=search_mode,
+                messages_count=len(messages_for_ai),
+            )
+            print(f"[WEBSOCKET] _run_ai_task started for session {session_id}, search_mode={search_mode}")
+            
             # Load prompts via existing provider
             from app.services.prompts.prompts import get_prompts
 
             prompts: PromptFile = await get_prompts()
+            logger.debug("Prompts loaded", session_id=session_id)
+            print(f"[WEBSOCKET] Prompts loaded")
 
+            logger.info("Calling generate_and_persist_ai", session_id=session_id)
+            print(f"[WEBSOCKET] Calling generate_and_persist_ai...")
             payload = await generate_and_persist_ai(
                 db, session_id, messages_for_ai, prompts, mysql_db_provider(),
                 search_mode=search_mode
             )
+            logger.info("generate_and_persist_ai completed", session_id=session_id)
+            print(f"[WEBSOCKET] generate_and_persist_ai completed")
 
             # Expect generate_and_persist_ai to return an AIResponse instance
             from app.schemas.ai_response import AIResponse
@@ -81,8 +95,18 @@ async def websocket_handler(
             navigation = ai_resp.navigation
 
             # Convert product_cards to serializable dicts if present
+            # Ограничиваем количество карточек для предотвращения зависания frontend
+            MAX_PRODUCT_CARDS = 20  # Максимальное количество карточек для отправки
             product_cards_out = None
             if product_cards:
+                if len(product_cards) > MAX_PRODUCT_CARDS:
+                    logger.warning(
+                        f"Limiting product cards from {len(product_cards)} to {MAX_PRODUCT_CARDS}",
+                        session_id=session_id,
+                        original_count=len(product_cards),
+                    )
+                    product_cards = product_cards[:MAX_PRODUCT_CARDS]
+                
                 product_cards_out = [
                     pc.model_dump() if hasattr(pc, "model_dump") else pc
                     for pc in product_cards
@@ -97,16 +121,45 @@ async def websocket_handler(
             if hasattr(ai_resp, "bm25_score") and ai_resp.bm25_score is not None:
                 metrics["bm25_score"] = ai_resp.bm25_score
             
-            msg = format_ai_message(
+            # Explicitly import format_ai_message to ensure it's available in this scope
+            from app.api.utils import format_ai_message as format_msg
+            
+            logger.info(
+                "Formatting AI message",
+                session_id=session_id,
+                text_length=len(ai_text) if ai_text else 0,
+                product_cards_count=len(product_cards_out) if product_cards_out else 0,
+            )
+            print(f"[WEBSOCKET] Formatting message: text_length={len(ai_text) if ai_text else 0}, cards={len(product_cards_out) if product_cards_out else 0}")
+            
+            msg = format_msg(
                 ai_text, session_id, product_cards_out, navigation, metrics=metrics
             )
+            
+            logger.info("Sending AI response message", session_id=session_id)
+            print(f"[WEBSOCKET] Sending message to session {session_id}...")
             await send_session_message(session_id, msg)
+            logger.info("AI response message sent successfully", session_id=session_id)
+            print(f"[WEBSOCKET] Message sent successfully\n")
 
         except asyncio.CancelledError:
             logger.info("AI generation cancelled", session_id=session_id)
+            print(f"[WEBSOCKET] AI generation cancelled for session {session_id}")
         except asyncio.TimeoutError:
+            logger.error("AI response timed out", session_id=session_id)
+            print(f"[WEBSOCKET] AI response timed out for session {session_id}")
             await send_session_error(session_id, "AI response timed out")
         except Exception as e:
+            logger.error(
+                "AI generation error",
+                session_id=session_id,
+                error=str(e),
+                error_type=type(e).__name__,
+                exc_info=True,
+            )
+            print(f"[WEBSOCKET] AI generation error for session {session_id}: {type(e).__name__}: {str(e)}")
+            import traceback
+            traceback.print_exc()
             await send_session_error(
                 session_id, f"AI generation error: {str(e)}"
             )
@@ -116,16 +169,24 @@ async def websocket_handler(
 
     try:
         # Create or reuse session
-        session_data = ChatSessionCreate(
-            session_id=session_id,
-            user_ip=websocket.client.host if websocket.client else None,
-            user_agent=(
-                websocket.headers.get("user-agent")
-                if hasattr(websocket, "headers")
-                else None
-            ),
-        )
-        await chat_service.create_session(db, session_data)
+        try:
+            session_data = ChatSessionCreate(
+                session_id=session_id,
+                user_ip=websocket.client.host if websocket.client else None,
+                user_agent=(
+                    websocket.headers.get("user-agent")
+                    if hasattr(websocket, "headers")
+                    else None
+                ),
+            )
+            await chat_service.create_session(db, session_data)
+        except Exception as e:
+            logger.warning(
+                "Failed to create session (may already exist)",
+                session_id=session_id,
+                error=str(e),
+            )
+            # Continue anyway - session may already exist
 
         # Notify client of initial connection (this will queue if send fails)
         connection_msg = WebSocketMessage(
@@ -182,7 +243,27 @@ async def websocket_handler(
 
                 # Only try to parse as JSON if it's not a ping-pong message
                 try:
-                    ws_message = WebSocketMessage(**json.loads(data))
+                    parsed_data = json.loads(data)
+                    ws_message = WebSocketMessage(**parsed_data)
+                    
+                    # Логируем только важные сообщения, служебные сообщения логируем минимально
+                    message_type = ws_message.type
+                    
+                    # Служебные типы сообщений, которые не содержат content
+                    service_message_types = {"user_activity", "ping", "pong", "reconnect"}
+                    
+                    if message_type in service_message_types:
+                        # Для служебных сообщений - минимальное логирование
+                        logger.debug(
+                            f"Received service message: {message_type}",
+                            session_id=session_id,
+                            message_type=message_type,
+                        )
+                    else:
+                        # Для обычных сообщений - полное логирование
+                        print(f"\n[WEBSOCKET] Parsed message data: {parsed_data}")
+                        print(f"[WEBSOCKET] Message type: {message_type}")
+                        print(f"[WEBSOCKET] Message content: {ws_message.content[:100] if ws_message.content else '(empty)'}")
                 except json.JSONDecodeError as e:
                     logger.warning(
                         "Invalid JSON message received",
@@ -194,14 +275,77 @@ async def websocket_handler(
                         session_id, "Invalid message format"
                     )
                     continue
+                except Exception as e:
+                    logger.error(
+                        "Error parsing WebSocket message",
+                        session_id=session_id,
+                        data=data[:200],
+                        error=str(e),
+                        exc_info=True,
+                    )
+                    await send_session_error(
+                        session_id, f"Error parsing message: {str(e)}"
+                    )
+                    continue
+
+                # Обрабатываем служебные сообщения отдельно
+                if message_type in service_message_types:
+                    # Для user_activity - просто игнорируем (это служебное сообщение для отслеживания активности)
+                    if message_type == "user_activity":
+                        # Можно добавить логику отслеживания активности пользователя, если нужно
+                        continue
+                    # Для других служебных сообщений - уже обработаны выше
+                    continue
 
                 if ws_message.type == "user_message" and ws_message.content:
+                    # DEBUG: Print mode detection
+                    print(f"\n[WEBSOCKET] Received user message")
+                    print(f"[WEBSOCKET] Session ID: {session_id}")
+                    print(f"[WEBSOCKET] Session ends with '_vector': {session_id.endswith('_vector')}")
+                    print(f"[WEBSOCKET] Session ends with '_mysql': {session_id.endswith('_mysql')}")
+                    print(f"[WEBSOCKET] Detected search_mode: {search_mode}")
+                    print(f"[WEBSOCKET] Message content: {ws_message.content[:100]}")
+                    
                     logger.info(
                         "Received user message",
                         session_id=session_id,
                         content_length=len(ws_message.content),
                         search_mode=search_mode,
                     )
+
+                    # Handle dialog_extraction mode differently
+                    if search_mode == "dialog_extraction":
+                        # Check for clear_context command BEFORE saving to history
+                        # НО: если есть pending_new_search_message, это подтверждение, а не явная команда
+                        if ws_message.content.strip() == "/clear_context":
+                            print(f"[WEBSOCKET] Received clear_context command for session {session_id}")
+                            from app.services.dialog_extraction import dialog_extraction_service
+                            
+                            # Проверяем, есть ли pending_new_search_message (подтверждение очистки)
+                            context = dialog_extraction_service.get_context(session_id)
+                            if context.pending_new_search_message:
+                                # Это подтверждение очистки - передаем в process_message для обработки
+                                print(f"[WEBSOCKET] /clear_context is a confirmation, not explicit clear (pending message exists)")
+                                # Продолжаем обработку через process_message
+                            else:
+                                # Явная очистка контекста через /clear_context - передаем explicit_clear=True
+                                # Это полностью очищает контекст и игнорирует предыдущую историю
+                                # При явной очистке НЕ сохраняем и НЕ обрабатываем предыдущие сообщения
+                                dialog_extraction_service.clear_context(session_id, explicit_clear=True)
+                                print(f"[WEBSOCKET] Context explicitly cleared for session {session_id}")
+                                
+                                # Отправляем подтверждение очистки
+                                from app.api.utils import format_ai_message
+                                confirmation_msg = format_ai_message(
+                                    "✅ Контекст очищен. Можете начать новый поиск.",
+                                    session_id,
+                                    None,
+                                    None,
+                                    metrics={},
+                                )
+                                await send_session_message(session_id, confirmation_msg)
+                                print(f"[WEBSOCKET] Clear context confirmation sent\n")
+                                continue
 
                     # ### DO NOT CANCEL ANY EXISTING AI TASK FOR THIS SESSION
                     # ### Cancel any existing AI task for this session
@@ -218,19 +362,74 @@ async def websocket_handler(
 
                     # Handle dialog_extraction mode differently
                     if search_mode == "dialog_extraction":
+                        
+                        print(f"[WEBSOCKET] ✅ Entering dialog_extraction mode handler")
+                        # DEBUG: Print to console for immediate visibility
+                        print(f"\n{'='*80}")
+                        print(f"[DIALOG_EXTRACTION] Processing message for session: {session_id}")
+                        print(f"[DIALOG_EXTRACTION] Message content: {ws_message.content}")
+                        print(f"{'='*80}\n")
+                        
+                        logger.info(
+                            "Processing dialog_extraction message",
+                            session_id=session_id,
+                            message_content=ws_message.content[:100],
+                        )
+                        
                         from app.services.dialog_extraction import dialog_extraction_service
                         
                         # Process message through dialog extraction service
+                        print(f"[DIALOG_EXTRACTION] Calling process_message...")
                         result = await dialog_extraction_service.process_message(
                             session_id, ws_message.content
+                        )
+                        print(f"[DIALOG_EXTRACTION] process_message returned: {type(result)}")
+                        print(f"[DIALOG_EXTRACTION] Result keys: {list(result.keys()) if isinstance(result, dict) else 'NOT A DICT'}")
+                        print(f"[DIALOG_EXTRACTION] Result type: {result.get('type') if isinstance(result, dict) else 'N/A'}")
+                        print(f"[DIALOG_EXTRACTION] Has message: {bool(result.get('message')) if isinstance(result, dict) else False}")
+                        print(f"[DIALOG_EXTRACTION] Has question: {bool(result.get('question')) if isinstance(result, dict) else False}")
+                        if isinstance(result, dict) and result.get('message'):
+                            print(f"[DIALOG_EXTRACTION] Message preview: {result.get('message')[:100]}")
+                        if isinstance(result, dict) and result.get('question'):
+                            print(f"[DIALOG_EXTRACTION] Question preview: {result.get('question')[:100]}")
+                        
+                        # Log result for debugging
+                        logger.info(
+                            "Dialog extraction result",
+                            session_id=session_id,
+                            result_type=result.get("type") if isinstance(result, dict) else str(type(result)),
+                            has_message=bool(result.get("message")) if isinstance(result, dict) else False,
+                            message_length=len(result.get("message", "")) if isinstance(result, dict) else 0,
+                            result_keys=list(result.keys()) if isinstance(result, dict) else None,
                         )
                         
                         # Format and send response
                         from app.api.utils import format_dialog_extraction_message
+                        print(f"[DIALOG_EXTRACTION] Formatting message...")
                         msg = format_dialog_extraction_message(
                             result, session_id
                         )
+                        print(f"[DIALOG_EXTRACTION] Formatted message type: {msg.type}")
+                        print(f"[DIALOG_EXTRACTION] Formatted message content length: {len(msg.content)}")
+                        print(f"[DIALOG_EXTRACTION] Formatted message content: {msg.content[:200] if msg.content else 'EMPTY'}")
+                        
+                        # Log formatted message
+                        logger.info(
+                            "Formatted dialog extraction message",
+                            session_id=session_id,
+                            msg_type=msg.type,
+                            content_length=len(msg.content),
+                            has_content=bool(msg.content),
+                            content_preview=msg.content[:100] if msg.content else None,
+                            show_search_button=msg.message_metadata.get("show_search_button") if msg.message_metadata else False,
+                            has_extracted_fields=bool(msg.message_metadata.get("extracted_fields")) if msg.message_metadata else False,
+                            extracted_fields_keys=list(msg.message_metadata.get("extracted_fields", {}).keys()) if msg.message_metadata and msg.message_metadata.get("extracted_fields") else [],
+                            dialog_extraction_type=msg.message_metadata.get("dialog_extraction_type") if msg.message_metadata else None,
+                        )
+                        
+                        print(f"[DIALOG_EXTRACTION] Sending message to session...")
                         await send_session_message(session_id, msg)
+                        print(f"[DIALOG_EXTRACTION] Message sent successfully\n")
                     else:
                         # Original flow for mysql/vector modes
                         messages_for_ai = await chat_service.get_messages_for_ai(
@@ -252,14 +451,40 @@ async def websocket_handler(
 
                 elif ws_message.type == "start_search":
                     # Handle explicit search command for dialog_extraction mode
+                    print(f"\n[WEBSOCKET] Received start_search command")
+                    print(f"[WEBSOCKET] Session ID: {session_id}")
+                    print(f"[WEBSOCKET] Search mode: {search_mode}")
+                    
+                    logger.info(
+                        "Received start_search command",
+                        session_id=session_id,
+                        search_mode=search_mode,
+                    )
+                    
                     if search_mode == "dialog_extraction":
                         from app.services.dialog_extraction import dialog_extraction_service
                         from app.api.utils import format_ai_message
                         
-                        # Perform search with accumulated characteristics
-                        product_cards, search_time, vector_score, bm25_score = (
-                            await dialog_extraction_service.perform_search(session_id)
+                        # Send "Search started" message first
+                        print(f"[WEBSOCKET] Sending 'Search started' message...")
+                        search_started_msg = format_ai_message(
+                            "🔍 Начинаю поиск товаров по введенным параметрам...",
+                            session_id,
+                            None,
+                            None,
+                            metrics={},
                         )
+                        await send_session_message(session_id, search_started_msg)
+                        
+                        # Perform search with accumulated characteristics
+                        print(f"[WEBSOCKET] Calling perform_search...")
+                        logger.info("Starting hybrid search", session_id=session_id)
+                        # Передаем mysql_db_provider как функцию (без вызова), так как perform_search вызовет её сам
+                        product_cards, search_time, vector_score, bm25_score, warning_message = (
+                            await dialog_extraction_service.perform_search(session_id, limit=4, mysql_db_provider=mysql_db_provider)
+                        )
+                        print(f"[WEBSOCKET] perform_search completed")
+                        print(f"[WEBSOCKET] Found {len(product_cards) if product_cards else 0} products")
                         
                         # Convert product_cards to serializable dicts
                         product_cards_out = None
@@ -279,14 +504,60 @@ async def websocket_handler(
                             metrics["bm25_score"] = bm25_score
                         
                         # Format response
-                        response_text = "Результаты поиска по введенным параметрам:"
-                        if not product_cards:
-                            response_text = "К сожалению, по Вашему запросу ничего не найдено.\nПопробуйте переформулировать запрос."
+                        print(f"[WEBSOCKET] Formatting search results...")
+                        
+                        # Формируем текст сообщения
+                        if warning_message:
+                            # Если есть предупреждение - используем его как основной текст
+                            response_text = warning_message
+                        else:
+                            # Обычное сообщение
+                            response_text = "Результаты поиска по введенным параметрам:"
+                            # Убрано сообщение "ничего не найдено" - если товаров нет, просто показываем пустой список
+                        
+                        print(f"[WEBSOCKET] Response text: {response_text[:100]}")
+                        if warning_message:
+                            print(f"[WEBSOCKET] Warning message: {warning_message}")
+                        print(f"[WEBSOCKET] Product cards count: {len(product_cards_out) if product_cards_out else 0}")
+                        print(f"[WEBSOCKET] Metrics: {metrics}")
+                        
+                        # Логируем информацию о найденных товарах
+                        if product_cards_out:
+                            print(f"[WEBSOCKET] Found products:")
+                            for idx, card in enumerate(product_cards_out[:5], 1):  # Показываем первые 5
+                                print(f"  {idx}. ID={card.get('id')}, Name='{card.get('name', '')[:50]}', Price={card.get('price', 0)}, Category='{card.get('category', '')}'")
+                            if len(product_cards_out) > 5:
+                                print(f"  ... and {len(product_cards_out) - 5} more products")
+                            
+                            logger.info(
+                                "Search results details",
+                                session_id=session_id,
+                                products_count=len(product_cards_out),
+                                first_products=[
+                                    {
+                                        "id": card.get("id"),
+                                        "name": card.get("name", "")[:100],
+                                        "price": card.get("price"),
+                                        "category": card.get("category", ""),
+                                    }
+                                    for card in product_cards_out[:5]
+                                ],
+                            )
                         
                         msg = format_ai_message(
                             response_text, session_id, product_cards_out, None, metrics=metrics
                         )
+                        
+                        print(f"[WEBSOCKET] Sending search results message...")
+                        logger.info(
+                            "Sending search results",
+                            session_id=session_id,
+                            products_count=len(product_cards_out) if product_cards_out else 0,
+                            has_metrics=bool(metrics),
+                        )
+                        
                         await send_session_message(session_id, msg)
+                        print(f"[WEBSOCKET] Search results sent successfully\n")
                     else:
                         await send_session_error(
                             session_id, "start_search command only available in dialog_extraction mode"

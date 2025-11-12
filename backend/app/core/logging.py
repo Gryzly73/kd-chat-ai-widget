@@ -18,6 +18,11 @@ def configure_logging():
     # Ensure logs directory exists
     log_dir = Path(settings.log.file).parent
     log_dir.mkdir(exist_ok=True)
+    
+    # Define separate log files for different components
+    dialog_extraction_log = log_dir / "dialog_extraction.log"
+    websocket_log = log_dir / "websocket.log"
+    frontend_log = log_dir / "frontend.log"
 
     def _json_renderer_non_ascii(logger, name, event_dict):
         """Render log event dict as compact JSON with non-ASCII characters preserved."""
@@ -101,6 +106,39 @@ def configure_logging():
                     "encoding": "utf-8",
                     "utc": False,
                 },
+                "dialog_extraction_file": {
+                    "class": "logging.handlers.TimedRotatingFileHandler",
+                    "level": "DEBUG",
+                    "formatter": "json",
+                    "filename": str(dialog_extraction_log),
+                    "when": "midnight",
+                    "interval": 1,
+                    "backupCount": 7,
+                    "encoding": "utf-8",
+                    "utc": False,
+                },
+                "websocket_file": {
+                    "class": "logging.handlers.TimedRotatingFileHandler",
+                    "level": "DEBUG",
+                    "formatter": "json",
+                    "filename": str(websocket_log),
+                    "when": "midnight",
+                    "interval": 1,
+                    "backupCount": 7,
+                    "encoding": "utf-8",
+                    "utc": False,
+                },
+                "frontend_file": {
+                    "class": "logging.handlers.TimedRotatingFileHandler",
+                    "level": "DEBUG",
+                    "formatter": "json",
+                    "filename": str(frontend_log),
+                    "when": "midnight",
+                    "interval": 1,
+                    "backupCount": 7,
+                    "encoding": "utf-8",
+                    "utc": False,
+                },
                 "console": {
                     "class": "logging.StreamHandler",
                     "level": settings.log.level.upper(),
@@ -126,6 +164,21 @@ def configure_logging():
                 "uvicorn.access": {
                     "handlers": ["console"],
                     "level": "INFO",
+                    "propagate": False,
+                },
+                "app.services.dialog_extraction": {
+                    "handlers": ["dialog_extraction_file", "console"],
+                    "level": "DEBUG",
+                    "propagate": False,
+                },
+                "app.api.websocket": {
+                    "handlers": ["websocket_file", "console"],
+                    "level": "DEBUG",
+                    "propagate": False,
+                },
+                "app.api.frontend_logs": {
+                    "handlers": ["frontend_file", "console"],
+                    "level": "DEBUG",
                     "propagate": False,
                 },
             },

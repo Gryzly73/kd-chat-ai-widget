@@ -206,14 +206,14 @@ export const theme = {
       maxWidth: "90%",
       minWidth: "120px",
       width: "380px", // Reduced from 420px
-      height: "500px", // Reduced from 700px - smaller window to see Q&A at once
+      height: "650px", // Increased by 30% (500px -> 650px) to accommodate search button
       minHeight: "250px", // Reduced from 300px
-      maxHeight: "70vh", // Reduced from 85vh
-      idealHeight: "65vh", // Reduced from 80vh
+      maxHeight: "75vh", // Increased from 70vh to match height increase
+      idealHeight: "70vh", // Increased from 65vh to match height increase
       headerHeight: "50px", // Reduced from 60px
       inputMaxHeight: "120px",
       inputMinHeight: "20px",
-      messageMaxHeight: "350px", // Reduced from 480px
+      messageMaxHeight: "450px", // Increased from 350px to match height increase
     },
 
     input: {

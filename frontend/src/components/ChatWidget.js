@@ -12,6 +12,7 @@ import ChatWindow from "./ChatWindow";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { useErrorHandler } from "../hooks/useErrorHandler";
 import { useUserActivityTracking } from "../hooks/useEventListeners";
+import { initFrontendLogger, frontendLogger } from "../utils/frontendLogger";
 
 const WidgetContainer = styled.div`
   position: ${(props) => props.position || "fixed"};
@@ -94,13 +95,23 @@ const ChatWidget = ({
 
   const messagesEndRef = useRef(null);
   const aiTypingTimeoutRef = useRef(null);
+  const requestStartTimes = useRef(new Map());
   const TYPING_TIMEOUT = 30000;
+
+  // Initialize frontend logger
+  useEffect(() => {
+    if (sessionId && backendUrl) {
+      const httpUrl = backendUrl.replace(/^ws/, "http").replace(/^wss/, "https");
+      initFrontendLogger(sessionId, httpUrl);
+      frontendLogger.info("Frontend logger initialized", { sessionId, backendUrl: httpUrl });
+    }
+  }, [sessionId, backendUrl]);
 
   // Initialize error handler
   const { handleError, shouldShowError, errorMessage } = useErrorHandler({
     onError,
     onErrorReport: (errorInfo) => {
-      console.log("Error reported:", errorInfo);
+      frontendLogger.error("Error reported", errorInfo);
     },
   });
 
@@ -198,7 +209,26 @@ const ChatWidget = ({
   const handleWebSocketMessage = useCallback(
     (message) => {
       try {
+        console.log("[ChatWidget] Raw WebSocket message received", {
+          has_data: !!message.data,
+          data_type: typeof message.data,
+          data_length: message.data?.length,
+          data_preview: message.data?.substring(0, 200),
+        });
+        
         const data = JSON.parse(message.data);
+        
+        console.log("[ChatWidget] Parsed WebSocket message", {
+          type: data.type,
+          has_content: !!data.content,
+          content_length: data.content?.length,
+          has_product_cards: !!data.product_cards,
+          product_cards_count: data.product_cards?.length || 0,
+          has_message_metadata: !!data.message_metadata,
+          has_metadata: !!data.metadata,
+          message_metadata: data.message_metadata,
+          metadata: data.metadata,
+        });
 
         // Call onMessage callback if provided
         if (onMessage && data) {
@@ -214,101 +244,221 @@ const ChatWidget = ({
             console.log("Connection message received:", data);
             break;
           case "ai_response":
-            if (data.metadata?.streaming) {
-              if (data.content) {
+            try {
+              // Логируем получение сообщения для отладки
+              // ВАЖНО: metadata находится в message_metadata, а не metadata!
+              const metadata = data.message_metadata || data.metadata || {};
+              console.log("[ChatWidget] Received ai_response", {
+                has_content: !!data.content,
+                content_length: data.content?.length,
+                product_cards_count: data.product_cards?.length || 0,
+                navigation_info: !!data.navigation_info,
+                metadata: metadata,
+                has_message_metadata: !!data.message_metadata,
+                has_metadata: !!data.metadata,
+              });
+              
+              // Ограничиваем количество карточек на frontend для предотвращения зависания
+              const MAX_CARDS = 20;
+              let productCards = data.product_cards || null;
+              if (productCards && Array.isArray(productCards) && productCards.length > MAX_CARDS) {
+                console.warn(
+                  `[ChatWidget] Limiting product cards from ${productCards.length} to ${MAX_CARDS}`
+                );
+                productCards = productCards.slice(0, MAX_CARDS);
+              }
+              
+              if (metadata?.streaming) {
+                if (data.content) {
+                  setMessages((prev) => {
+                    const lastMessage = prev[prev.length - 1];
+                    if (
+                      lastMessage?.type === "assistant" &&
+                      lastMessage.isStreaming
+                    ) {
+                      return [
+                        ...prev.slice(0, -1),
+                        {
+                          ...lastMessage,
+                          content: lastMessage.content + data.content,
+                          // keep/merge product cards and navigation info if they appear mid-stream
+                          product_cards:
+                            productCards || lastMessage.product_cards,
+                          navigation_info:
+                            data.navigation_info || lastMessage.navigation_info,
+                        },
+                      ];
+                    } else {
+                      return [
+                        ...prev,
+                        {
+                          id: uuidv4(),
+                          type: "assistant",
+                          content: data.content,
+                          timestamp: new Date(),
+                          isStreaming: true,
+                          interrupted: false,
+                          product_cards: productCards || null,
+                          navigation_info: data.navigation_info || null,
+                        },
+                      ];
+                    }
+                  });
+                  setIsTyping(true);
+                  startTypingTimeout();
+                }
+              } else if (metadata?.complete) {
+                console.log("[ChatWidget] Processing complete message", {
+                  metadata_complete: metadata?.complete,
+                  content: data.content?.substring(0, 50),
+                  product_cards_count: productCards?.length || 0,
+                });
                 setMessages((prev) => {
                   const lastMessage = prev[prev.length - 1];
-                  if (
-                    lastMessage?.type === "assistant" &&
-                    lastMessage.isStreaming
-                  ) {
+                  console.log("[ChatWidget] Inside setMessages for complete", {
+                    prev_length: prev.length,
+                    last_message: lastMessage ? {
+                      type: lastMessage.type,
+                      isStreaming: lastMessage.isStreaming,
+                    } : null,
+                  });
+                  if (lastMessage?.isStreaming) {
+                    // Обновляем существующее streaming сообщение
+                    console.log("[ChatWidget] Updating streaming message");
                     return [
                       ...prev.slice(0, -1),
                       {
                         ...lastMessage,
-                        content: lastMessage.content + data.content,
-                        // keep/merge product cards and navigation info if they appear mid-stream
+                        isStreaming: false,
+                        interrupted: false,
+                        // attach any final product cards/navigation info
                         product_cards:
-                          data.product_cards || lastMessage.product_cards,
+                          productCards || lastMessage.product_cards,
                         navigation_info:
                           data.navigation_info || lastMessage.navigation_info,
                       },
                     ];
                   } else {
+                    // Если нет streaming сообщения, добавляем новое сообщение
+                    // Это важно для не-streaming ответов (как MySQL виджет)
+                    console.log("[ChatWidget] Adding new message (no streaming)", {
+                      content_length: data.content?.length || 0,
+                      product_cards_count: productCards?.length || 0,
+                    });
                     return [
                       ...prev,
                       {
                         id: uuidv4(),
                         type: "assistant",
-                        content: data.content,
+                        content: data.content || "",
                         timestamp: new Date(),
-                        isStreaming: true,
+                        isStreaming: false,
                         interrupted: false,
-                        product_cards: data.product_cards || null,
+                        product_cards: productCards,
                         navigation_info: data.navigation_info || null,
                       },
                     ];
                   }
                 });
-                setIsTyping(true);
-                startTypingTimeout();
+                setIsTyping(false);
+                clearTypingTimeout();
+              } else {
+                setMessages((prev) => [
+                  ...prev,
+                  {
+                    id: uuidv4(),
+                    type: "assistant",
+                    content: data.content || "",
+                    timestamp: new Date(),
+                    isStreaming: false,
+                    interrupted: false,
+                    product_cards: productCards,
+                    navigation_info: data.navigation_info || null,
+                  },
+                ]);
+                setIsTyping(false);
+                clearTypingTimeout();
               }
-            } else if (data.metadata?.complete) {
-              setMessages((prev) => {
-                const lastMessage = prev[prev.length - 1];
-                if (lastMessage?.isStreaming) {
-                  return [
-                    ...prev.slice(0, -1),
-                    {
-                      ...lastMessage,
-                      isStreaming: false,
-                      interrupted: false,
-                      // attach any final product cards/navigation info
-                      product_cards:
-                        data.product_cards || lastMessage.product_cards,
-                      navigation_info:
-                        data.navigation_info || lastMessage.navigation_info,
-                    },
-                  ];
-                }
-                return prev;
+            } catch (error) {
+              console.error("[ChatWidget] Error processing ai_response:", error, {
+                data: data,
+                error_message: error.message,
+                error_stack: error.stack,
               });
-              setIsTyping(false);
-              clearTypingTimeout();
-            } else {
+              // Показываем сообщение об ошибке пользователю
               setMessages((prev) => [
                 ...prev,
                 {
                   id: uuidv4(),
                   type: "assistant",
-                  content: data.content || "",
+                  content: "Произошла ошибка при обработке ответа. Попробуйте еще раз.",
                   timestamp: new Date(),
                   isStreaming: false,
                   interrupted: false,
-                  product_cards: data.product_cards || null,
-                  navigation_info: data.navigation_info || null,
+                  product_cards: null,
+                  navigation_info: null,
                 },
               ]);
               setIsTyping(false);
               clearTypingTimeout();
             }
             break;
-          case "dialog_extraction_response":
-            // Handle dialog extraction response with extracted fields and search button
+          case "confirm_clear_context":
+            // Handle clear context confirmation message
             setMessages((prev) => [
               ...prev,
               {
+                id: uuidv4(),
+                type: "confirm_clear_context",
+                content: data.content || "",
+                timestamp: new Date(),
+                message_metadata: data.message_metadata || {},
+              },
+            ]);
+            setIsTyping(false);
+            clearTypingTimeout();
+            break;
+          case "dialog_extraction_response":
+            // Handle dialog extraction response with extracted fields and search button
+            frontendLogger.info("dialog_extraction_response received", {
+              content: data.content,
+              content_length: data.content?.length,
+              has_content: !!data.content,
+              message_metadata: data.message_metadata,
+              full_data: data,
+            });
+            
+            // Add the new message and calculate response time in a single setMessages call
+            setMessages((prev) => {
+              // Calculate response time - find the last user message from current state
+              const lastUserMessage = [...prev].reverse().find(m => m.type === "user");
+              let messageMetadata = data.message_metadata || {};
+              
+              if (lastUserMessage && requestStartTimes.current.has(lastUserMessage.id)) {
+                const startTime = requestStartTimes.current.get(lastUserMessage.id);
+                const responseTime = (Date.now() - startTime) / 1000; // Convert to seconds
+                requestStartTimes.current.delete(lastUserMessage.id);
+                
+                // Add response_time to metadata if not already present
+                if (!messageMetadata.response_time) {
+                  messageMetadata = { ...messageMetadata, response_time: responseTime };
+                }
+              }
+              
+              const newMessage = {
                 id: uuidv4(),
                 type: "dialog_extraction_response",
                 content: data.content || "",
                 timestamp: new Date(),
                 isStreaming: false,
                 interrupted: false,
-                message_metadata: data.message_metadata || {},
+                message_metadata: messageMetadata,
                 product_cards: data.product_cards || null,
                 navigation_info: data.navigation_info || null,
-              },
-            ]);
+              };
+              frontendLogger.debug("Adding message to state", newMessage);
+              return [...prev, newMessage];
+            });
             setIsTyping(false);
             clearTypingTimeout();
             break;
@@ -327,7 +477,28 @@ const ChatWidget = ({
             clearTypingTimeout();
             break;
           default:
-            console.log("Unknown message type:", data.type, data);
+            console.warn("[ChatWidget] Unknown message type:", data.type, {
+              full_data: data,
+            });
+            // Still add the message to state if it has content
+            if (data.content) {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: uuidv4(),
+                  type: "assistant",
+                  content: data.content || "",
+                  timestamp: new Date(),
+                  isStreaming: false,
+                  interrupted: false,
+                  product_cards: data.product_cards || null,
+                  navigation_info: data.navigation_info || null,
+                },
+              ]);
+              setIsTyping(false);
+              clearTypingTimeout();
+            }
+            break;
         }
       } catch (error) {
         handleError(error, {
@@ -398,9 +569,13 @@ const ChatWidget = ({
 
       console.log("Sending user message:", messageContent);
 
+      // Track request start time for response time metrics
+      const requestId = uuidv4();
+      requestStartTimes.current.set(requestId, Date.now());
+
       // Add user message to UI immediately
       const userMessage = {
-        id: uuidv4(),
+        id: requestId,
         type: "user",
         content: messageContent.trim(),
         timestamp: new Date(),
@@ -448,7 +623,10 @@ const ChatWidget = ({
 
   // Handle start search command for dialog extraction
   const handleStartSearch = useCallback(() => {
-    console.log("Starting search with accumulated characteristics");
+    frontendLogger.info("User clicked start search button", {
+      sessionId,
+      timestamp: new Date().toISOString(),
+    });
 
     // Prepare start_search command
     const searchCommand = {
@@ -457,19 +635,29 @@ const ChatWidget = ({
       message_metadata: { timestamp: new Date().toISOString() },
     };
 
+    frontendLogger.debug("Sending start_search command", searchCommand);
+
     // Send via WebSocket
     sendMessageWithQueue(searchCommand, {
       id: uuidv4(),
       priority: "high",
     })
       .then((result) => {
+        frontendLogger.info("start_search command sent", {
+          queued: result.queued,
+          result,
+        });
         if (result.queued) {
-          console.debug("Search command queued for later sending");
+          frontendLogger.warn("Search command queued for later sending");
         }
         setIsTyping(true);
         startTypingTimeout();
       })
       .catch((error) => {
+        frontendLogger.error("Error sending start_search command", {
+          error: error.message,
+          stack: error.stack,
+        });
         handleError(error, {
           context: "start_search",
         });

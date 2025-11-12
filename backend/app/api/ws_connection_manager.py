@@ -187,6 +187,11 @@ class ConnectionManager:
             # Check connection state before sending
             if websocket.client_state == WebSocketState.CONNECTED:
                 await websocket.send_text(message)
+                logger.debug(
+                    "Message sent successfully",
+                    connection_id=connection_id,
+                    message_length=len(message),
+                )
             elif websocket.client_state == WebSocketState.DISCONNECTING:
                 # WebSocket is closing, queue message
                 session_id = self._find_session_for_connection(connection_id)
@@ -260,8 +265,18 @@ class ConnectionManager:
             )
             return
 
+        logger.debug(
+            "Sending message to session",
+            session_id=session_id,
+            connection_count=len(connections),
+            message_length=len(message),
+        )
         for connection_id in connections:
             await self.send_personal_message(message, connection_id)
+        logger.debug(
+            "Message sent to all connections in session",
+            session_id=session_id,
+        )
 
     def _find_session_for_connection(
         self, connection_id: str
