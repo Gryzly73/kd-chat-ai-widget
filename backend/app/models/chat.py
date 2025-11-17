@@ -39,7 +39,7 @@ class ChatSession(Base):
         "ChatMessage",
         back_populates="session",
         cascade="all, delete-orphan",
-        lazy="raise",  # ❌ lazy load
+        lazy="select",  # Fixed: use select instead of raise
     )
 
     def __repr__(self):
@@ -58,6 +58,8 @@ class ChatMessage(Base):
         nullable=False,
         index=True,
     )
+    # Correlation id for tracing generated assistant responses
+    correlation_id = Column(UUID(as_uuid=True), nullable=True, index=True)
     message_type = Column(String(20), nullable=False)
     content = Column(Text, nullable=False)
     timestamp = Column(

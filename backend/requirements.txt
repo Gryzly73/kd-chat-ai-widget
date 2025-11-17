@@ -27,3 +27,5 @@ aiomysql==0.2.0
 
 pymorphy3==2.0.4
 pymorphy3-dicts-ru==2.4.417150.4580142
+
+Pillow==12.0.0

@@ -8,7 +8,6 @@ from logging.config import dictConfig
 from pathlib import Path
 
 import structlog
-
 from app.core.config import settings
 
 
@@ -22,7 +21,7 @@ def configure_logging():
     def _json_renderer_non_ascii(logger, name, event_dict):
         """Render log event dict as compact JSON with non-ASCII characters preserved."""
         return json.dumps(
-            event_dict, ensure_ascii=False, separators=(",", ":")
+            event_dict, ensure_ascii=False, separators=(",", ":"), default=str
         )
 
     def _console_renderer(logger, name, event_dict):
@@ -114,17 +113,17 @@ def configure_logging():
             },
             "loggers": {
                 "uvicorn": {
-                    "handlers": ["console"],
+                    "handlers": ["console", "file"],
                     "level": "INFO",
                     "propagate": False,
                 },
                 "uvicorn.error": {
-                    "handlers": ["console"],
+                    "handlers": ["console", "file"],
                     "level": "INFO",
                     "propagate": False,
                 },
                 "uvicorn.access": {
-                    "handlers": ["console"],
+                    "handlers": ["console", "file"],
                     "level": "INFO",
                     "propagate": False,
                 },

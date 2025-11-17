@@ -1,3 +1,5 @@
+const primaryColor = "#91694a";
+
 export const theme = {
   colors: {
     // Brand colors - КД фирменная палитра
@@ -13,7 +15,7 @@ export const theme = {
     },
 
     // Primary colors
-    primary: "#91694a", // КД Коричневый
+    primary: primaryColor, // КД Коричневый
     primaryDark: "#3d4f57", // КД Грозовой
     secondary: "#e8bf8c", // КД Песочный
     secondaryDark: "#ad6954", // КД Терракотовый
@@ -100,13 +102,13 @@ export const theme = {
   shadows: {
     none: "none",
     xs: "0 1px 2px rgba(0, 0, 0, 0.05)",
-    sm: "0 2px 8px rgba(102, 126, 234, 0.4)",
-    md: "0 4px 12px rgba(102, 126, 234, 0.4)",
-    lg: "0 8px 20px rgba(102, 126, 234, 0.6)",
+    sm: `0 2px 8px ${primaryColor}66`,
+    md: `0 4px 12px ${primaryColor}66`,
+    lg: `0 8px 20px ${primaryColor}99`,
     xl: "0 12px 36px rgba(0, 0, 0, 0.15)",
     chat: "0 12px 36px rgba(0, 0, 0, 0.15)",
-    button: "0 4px 12px rgba(102, 126, 234, 0.4)",
-    buttonHover: "0 8px 20px rgba(102, 126, 234, 0.6)",
+    button: `0 4px 12px ${primaryColor}66`,
+    buttonHover: `0 8px 20px ${primaryColor}99`,
   },
 
   fontSizes: {
@@ -236,8 +238,8 @@ export const theme = {
     // Focus ring specifications
     focusRingWidth: "2px",
     focusRingOffset: "2px",
-    focusRingColor: "#667eea",
-    focusRingColorAlpha: "rgba(102, 126, 234, 0.2)",
+    focusRingColor: primaryColor,
+    focusRingColorAlpha: `${primaryColor}33`,
 
     // High contrast mode specifications
     highContrastBorderWidth: "2px",

@@ -31,3 +31,11 @@ class PromptFile(BaseModel):
         ...,
         description="Clarification prompt for generating short user questions",
     )
+    image_product_prompt: Prompt = Field(
+        ...,
+        description="Prompt for extracting product information from images",
+    )
+    image_product_candidates_prompt: Prompt = Field(
+        ...,
+        description="Prompt for generating ranked product candidates from images",
+    )

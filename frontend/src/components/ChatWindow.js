@@ -8,10 +8,13 @@ import {
   responsiveContainer,
   respectReducedMotion,
   circularButton,
+  avatarBase,
 } from "../styles/mixins";
 import MessageList from "./MessageList";
 import MessageInput from "./MessageInput";
 import SpeakerIcon from "./SpeakerIcon";
+import BotAvatarIcon from "./BotAvatarIcon";
+import botAvatarImage from "../assets/ai_avatar/kd_ai_avatar_main.png";
 
 const slideIn = keyframes`
   from { transform: translateY(100%); opacity: 0; }
@@ -60,21 +63,39 @@ const Title = styled.div`
   display: flex;
   flex-direction: column;
 `;
+
+const HeaderTitle = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${(props) => props.theme.spacing.lg};
+`;
+
+const HeaderAvatarButton = styled.button`
+  ${avatarBase("lg")}
+  overflow: hidden;
+  border: 2px solid ${(props) => props.theme.colors.overlay};
+  background: ${(props) => props.theme.colors.backgroundLight};
+  box-shadow: ${(props) => props.theme.shadows.xs};
+  cursor: pointer;
+  padding: 0;
+  border-radius: ${(props) => props.theme.borderRadius.round};
+  transition: ${(props) => props.theme.transitions.button};
+  border: none;
+
+  &:hover {
+    box-shadow: ${(props) => props.theme.shadows.md};
+    transform: scale(1.05);
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${(props) => props.theme.colors.textLight};
+    outline-offset: 2px;
+  }
+`;
 const TitleText = styled.h3`
   margin: 0;
   font-size: ${(props) => props.theme.fontSizes.xxl};
   font-weight: ${(props) => props.theme.fontWeights.semibold};
-  display: flex;
-  align-items: center;
-  gap: ${(props) => props.theme.spacing.sm};
-`;
-const StatusDot = styled.div`
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-color: ${(props) => props.color};
-  flex-shrink: 0;
-  transition: background-color ${(props) => props.theme.transitions.default};
 `;
 const StatusText = styled.span`
   font-size: ${(props) => props.theme.fontSizes.xs};
@@ -140,10 +161,57 @@ const Content = styled.div`
   overflow: hidden;
 `;
 
+const AvatarModalOverlay = styled.div`
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: ${(props) => props.theme.zIndex.modal};
+`;
+
+const AvatarModalContent = styled.div`
+  background: ${(props) => props.theme.colors.backgroundLight};
+  padding: ${(props) => props.theme.spacing.lg};
+  border-radius: ${(props) => props.theme.borderRadius.lg};
+  box-shadow: ${(props) => props.theme.shadows.xl};
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: ${(props) => props.theme.spacing.md};
+  position: relative;
+`;
+
+const AvatarModalImage = styled.img`
+  max-width: 70vw;
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border-radius: ${(props) => props.theme.borderRadius.md};
+  object-fit: contain;
+`;
+
+const AvatarModalClose = styled.button`
+  position: absolute;
+  top: ${(props) => props.theme.spacing.sm};
+  right: ${(props) => props.theme.spacing.sm};
+  ${circularButton}
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.background};
+  color: ${(props) => props.theme.colors.text};
+  width: ${(props) => props.theme.components.button.sizes.sm.width};
+  height: ${(props) => props.theme.components.button.sizes.sm.height};
+  font-size: ${(props) => props.theme.components.button.sizes.sm.fontSize};
+`;
+
 const ChatWindow = React.memo(
   ({
     messages,
     onSendMessage,
+    onLocalMessage,
+    sessionId,
     onClose,
     onClearHistory,
     isTyping,
@@ -153,10 +221,12 @@ const ChatWindow = React.memo(
     ttsEnabled = false,
     onToggleTTS,
     onAnyButtonClick,
+    onStartTyping,
   }) => {
     // Note: MessageList now handles auto-scroll on open to ensure container-level control
 
     const theme = useTheme();
+    const [isAvatarModalOpen, setIsAvatarModalOpen] = React.useState(false);
 
     // Memoize status text computation to prevent recalculation
     const statusText = useMemo(() => {
@@ -171,20 +241,6 @@ const ChatWindow = React.memo(
           return "Подключение...";
       }
     }, [connectionStatus, isTyping]);
-
-    // Memoize status color computation
-    const statusColor = useMemo(() => {
-      switch (connectionStatus) {
-        case "connected":
-          return "#2ed573"; // Keep for compatibility with inline styles
-        case "disconnected":
-          return "#ffa502";
-        case "error":
-          return "#ff4757";
-        default:
-          return "#ffa502";
-      }
-    }, [connectionStatus]);
 
     const rootRef = React.useRef(null);
 
@@ -204,15 +260,41 @@ const ChatWindow = React.memo(
       return () => root.removeEventListener("click", handler);
     }, [onAnyButtonClick]);
 
+    const handleAvatarOpen = React.useCallback(() => {
+      setIsAvatarModalOpen(true);
+    }, []);
+
+    const handleAvatarClose = React.useCallback(() => {
+      setIsAvatarModalOpen(false);
+    }, []);
+
+    React.useEffect(() => {
+      if (!isAvatarModalOpen) return undefined;
+      const handleKeyDown = (event) => {
+        if (event.key === "Escape") {
+          setIsAvatarModalOpen(false);
+        }
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [isAvatarModalOpen]);
+
     return (
       <ChatContainer ref={rootRef}>
         <Header>
-          <Title>
-            <TitleText>
-              <StatusDot color={statusColor} />
-              Онлайн-консультант
-            </TitleText>
-          </Title>
+          <HeaderTitle>
+            <HeaderAvatarButton
+              type="button"
+              onClick={handleAvatarOpen}
+              aria-label="Показать увеличенный аватар"
+            >
+              <BotAvatarIcon />
+            </HeaderAvatarButton>
+            <Title>
+              <TitleText>Онлайн-консультант</TitleText>
+              <StatusText>{statusText}</StatusText>
+            </Title>
+          </HeaderTitle>
           <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
             {messages && messages.length > 0 && (
               <ClearButton
@@ -259,9 +341,34 @@ const ChatWindow = React.memo(
           />
           <MessageInput
             onSendMessage={onSendMessage}
+            onLocalMessage={onLocalMessage}
             disabled={connectionStatus !== "connected"}
+            sessionId={sessionId}
+            onStartTyping={onStartTyping}
           />
         </Content>
+        {isAvatarModalOpen && (
+          <AvatarModalOverlay
+            onClick={handleAvatarClose}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Изображение аватара консультанта"
+          >
+            <AvatarModalContent onClick={(event) => event.stopPropagation()}>
+              <AvatarModalClose
+                type="button"
+                onClick={handleAvatarClose}
+                aria-label="Закрыть изображение аватара"
+              >
+                ✕
+              </AvatarModalClose>
+              <AvatarModalImage
+                src={botAvatarImage}
+                alt="Увеличенный аватар консультанта"
+              />
+            </AvatarModalContent>
+          </AvatarModalOverlay>
+        )}
       </ChatContainer>
     );
   },

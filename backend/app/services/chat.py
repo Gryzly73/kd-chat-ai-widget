@@ -4,6 +4,10 @@ Chat service for managing chat sessions and messages
 
 from typing import Any, Dict, List, Optional
 
+from sqlalchemy import desc, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
 from app.core.logging import get_logger
 from app.models.chat import ChatMessage, ChatSession
 from app.schemas.chat import (
@@ -13,9 +17,6 @@ from app.schemas.chat import (
     ChatSessionCreate,
     ChatSessionResponse,
 )
-from sqlalchemy import desc, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 logger = get_logger(__name__)
 
@@ -143,6 +144,7 @@ class ChatService:
                 message_type=message_data.message_type,
                 content=message_data.content,
                 message_metadata=message_data.message_metadata or {},
+                correlation_id=getattr(message_data, "correlation_id", None),
             )
 
             db.add(db_message)

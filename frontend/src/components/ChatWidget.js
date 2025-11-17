@@ -57,11 +57,30 @@ const ChatWidget = ({
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed))
-        return parsed.map((m) => ({
-          ...m,
-          // ensure timestamps are Date objects or ISO strings as earlier code expects
-          timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
-        }));
+        return parsed.map((m) => {
+          const msg = {
+            ...m,
+            // ensure timestamps are Date objects or ISO strings as earlier code expects
+            timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
+          };
+
+          // Quick-fix: blob: URLs are only valid within the creating document.
+          // When restoring from localStorage in a new tab the blob URL may be
+          // invalid or cause security errors. Replace with null and mark as broken.
+          try {
+            if (
+              typeof msg.imageData === "string" &&
+              msg.imageData.startsWith("blob:")
+            ) {
+              msg.imageData = null;
+              msg.imageBroken = true;
+            }
+          } catch (err) {
+            // If anything goes wrong, keep message but avoid throwing during init
+          }
+
+          return msg;
+        });
       return [];
     } catch (err) {
       console.warn("Failed to parse messages from storage", err);
@@ -526,6 +545,40 @@ const ChatWidget = ({
     ]
   );
 
+  const addLocalMessage = useCallback(
+    (messageContent, additionalData = {}) => {
+      if (
+        !messageContent ||
+        (typeof messageContent === "string" && !messageContent.trim())
+      )
+        return;
+
+      // Support both string and object formats
+      const content =
+        typeof messageContent === "string"
+          ? messageContent.trim()
+          : messageContent.content?.trim();
+      if (!content) return;
+
+      const userMessage = {
+        id: uuidv4(),
+        type: "user",
+        content: content,
+        timestamp: new Date(),
+        ...additionalData,
+        ...(typeof messageContent === "object" ? messageContent : {}),
+      };
+      setMessages((prev) => [...prev, userMessage]);
+    },
+    [setMessages]
+  );
+
+  // Function to start typing indicator (for image uploads)
+  const handleStartTyping = useCallback(() => {
+    setIsTyping(true);
+    startTypingTimeout();
+  }, [startTypingTimeout]);
+
   // Memoized handlers for chat controls
   const handleToggleChat = useCallback(() => {
     setIsOpen((prev) => !prev);
@@ -628,12 +681,15 @@ const ChatWidget = ({
             isTyping={isTyping}
             connectionStatus={connectionStatus}
             onSendMessage={handleSendMessage}
+            onLocalMessage={addLocalMessage}
             onClose={handleCloseChat}
             onClearHistory={handleClearHistory}
             messagesEndRef={messagesEndRef}
             ttsEnabled={ttsEnabled}
             onToggleTTS={handleToggleTTS}
             onAnyButtonClick={stopAudioPlayback}
+            sessionId={sessionId}
+            onStartTyping={handleStartTyping}
           />
         </>
       )}

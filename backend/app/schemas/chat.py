@@ -18,6 +18,7 @@ class ChatMessageBase(BaseModel):
     )
     content: str = Field(..., description="Message content")
     message_metadata: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    correlation_id: Optional[UUID] = None
 
 
 class ChatMessageCreate(ChatMessageBase):

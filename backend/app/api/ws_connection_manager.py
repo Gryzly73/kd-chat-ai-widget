@@ -26,12 +26,30 @@ class ConnectionManager:
         # Maximum number of pending messages per session
         self.max_pending_messages = 100
 
-    async def cancel_ai_task_for_session(self, session_id: str):
-        """Cancel any active AI task for a session"""
-        task = self.active_ai_tasks.pop(session_id, None)
+    async def _cancel_tracked_task(
+        self, key: str, log_msg: str, log_kwargs: dict
+    ):
+        """Cancel a tracked background task identified by key."""
+        task = self.active_ai_tasks.pop(key, None)
         if task and not task.done():
             task.cancel()
-            logger.info("Cancelled AI task for session", session_id=session_id)
+            logger.info(log_msg, **log_kwargs)
+
+    async def cancel_ai_task_for_session(self, session_id: str):
+        """Cancel any active AI task for a session"""
+        await self._cancel_tracked_task(
+            session_id,
+            "Cancelled AI task for session",
+            {"session_id": session_id},
+        )
+
+    async def cancel_task_by_job_id(self, job_id: str):
+        """Cancel a tracked background task by its job_id."""
+        await self._cancel_tracked_task(
+            job_id,
+            "Cancelled background task",
+            {"job_id": job_id},
+        )
 
     def _limit_pending_messages(self, session_id: str):
         """Limit pending messages to prevent memory overflow"""
@@ -184,6 +202,24 @@ class ConnectionManager:
             return
 
         try:
+            # Debug: log truncated snippet of outgoing message for audit (no PII unmasked)
+            try:
+                session_id = self._find_session_for_connection(connection_id)
+            except Exception:
+                session_id = None
+            try:
+                snippet = message[:200]
+            except Exception:
+                snippet = None
+            logger.debug(
+                "Sending message to connection",
+                extra={
+                    "snippet": snippet,
+                    "connection_id": connection_id,
+                    "session_id": session_id,
+                },
+            )
+
             if websocket.client_state == WebSocketState.CONNECTED:
                 await websocket.send_text(message)
             else:
@@ -221,6 +257,14 @@ class ConnectionManager:
             # No active connections: queue message for later delivery
             self.pending_messages.setdefault(session_id, []).append(message)
             self._limit_pending_messages(session_id)
+            try:
+                snippet = message[:200]
+            except Exception:
+                snippet = None
+            logger.debug(
+                "Queued message snippet",
+                extra={"snippet": snippet, "session_id": session_id},
+            )
             logger.info(
                 "No active connections for session — queued message",
                 session_id=session_id,

@@ -1,5 +1,6 @@
 """Speech API endpoints for transcription and synthesis."""
 
+import asyncio
 import tempfile
 from pathlib import Path
 from typing import Any, Dict
@@ -7,6 +8,7 @@ from typing import Any, Dict
 from app.core.logging import get_logger
 from app.schemas.speech import TTSRequest, TTSResponse
 from app.services.speech.speech_service import speech_service
+from app.services.utils.tmpfile_manager import temp_file_manager
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 
@@ -44,38 +46,28 @@ async def transcribe_audio(
         # Don't raise error, let the speech service handle it
 
     try:
-        # Save uploaded file to temporary location
-        with tempfile.NamedTemporaryFile(
-            delete=False, suffix=".wav"
-        ) as temp_file:
+        # Save uploaded file to temporary location using manager
+        async with temp_file_manager.create(suffix=".wav") as tmp_file:
             content = await audio.read()
-            temp_file.write(content)
-            temp_path = temp_file.name
+            # Write off the event loop
+            await asyncio.to_thread(tmp_file.write_bytes, content)
+            tmp_path = str(tmp_file)
 
-        logger.info(
-            f"Processing audio transcription for file: {audio.filename}"
-        )
+            logger.info(
+                f"Processing audio transcription for file: {audio.filename}"
+            )
 
-        # Transcribe using speech service
-        transcribed_text = await speech_service.transcribe(temp_path)
+            # Transcribe using speech service
+            transcribed_text = await speech_service.transcribe(tmp_path)
 
-        # Clean up temporary file
-        Path(temp_path).unlink(missing_ok=True)
+            logger.info(
+                f"Transcription completed successfully, text length: {len(transcribed_text)}"
+            )
 
-        logger.info(
-            f"Transcription completed successfully, text length: {len(transcribed_text)}"
-        )
-
-        return {"text": transcribed_text, "status": "success"}
+            return {"text": transcribed_text, "status": "success"}
 
     except Exception as e:
         logger.error(f"Error during transcription: {str(e)}")
-        # Clean up temporary file in case of error
-        try:
-            Path(temp_path).unlink(missing_ok=True)
-        except:
-            pass
-
         raise HTTPException(
             status_code=500, detail=f"Transcription failed: {str(e)}"
         )
@@ -93,67 +85,56 @@ async def synthesize_text(request: TTSRequest) -> Response:
         Audio file as binary response
     """
     try:
-        # Create temporary file for output
-        with tempfile.NamedTemporaryFile(
-            delete=False, suffix=".ogg"
-        ) as temp_file:
-            temp_path = temp_file.name
+        # Create temporary file for output using manager
+        async with temp_file_manager.create(suffix=".ogg") as tmp_file:
+            tmp_path = str(tmp_file)
 
-        logger.info(
-            f"Processing text synthesis, text length: {len(request.text)}"
-        )
-
-        # Synthesize using speech service
-        await speech_service.synthesize(
-            request.text,
-            temp_path,
-            voice=request.voice,
-            lang=request.lang,
-            fmt=request.format,
-        )
-
-        # Read the generated audio file
-        audio_data = Path(temp_path).read_bytes()
-
-        logger.info(
-            f"Audio synthesis completed, file size: {len(audio_data)} bytes"
-        )
-
-        # Check if audio file was created successfully
-        if not audio_data:
-            logger.error("Generated audio file is empty")
-            raise HTTPException(
-                status_code=500, detail="Generated audio file is empty"
+            logger.info(
+                f"Processing text synthesis, text length: {len(request.text)}"
             )
 
-        # Clean up temporary file
-        Path(temp_path).unlink(missing_ok=True)
+            # Synthesize using speech service
+            await speech_service.synthesize(
+                request.text,
+                tmp_path,
+                voice=request.voice,
+                lang=request.lang,
+                fmt=request.format,
+            )
 
-        logger.info("Text synthesis completed successfully")
+            # Read the generated audio file off the event loop
+            audio_data = await asyncio.to_thread(Path(tmp_path).read_bytes)
 
-        # Determine content type based on format
-        content_type = (
-            "audio/ogg" if request.format == "oggopus" else "audio/wav"
-        )
-        file_extension = "ogg" if request.format == "oggopus" else "wav"
+            logger.info(
+                f"Audio synthesis completed, file size: {len(audio_data)} bytes"
+            )
 
-        return Response(
-            content=audio_data,
-            media_type=content_type,
-            headers={
-                "Content-Disposition": f"attachment; filename=synthesized.{file_extension}",
-                "Cache-Control": "no-cache",
-            },
-        )
+            # Check if audio file was created successfully
+            if not audio_data:
+                logger.error("Generated audio file is empty")
+                raise HTTPException(
+                    status_code=500, detail="Generated audio file is empty"
+                )
+
+            logger.info("Text synthesis completed successfully")
+
+            # Determine content type based on format
+            content_type = (
+                "audio/ogg" if request.format == "oggopus" else "audio/wav"
+            )
+            file_extension = "ogg" if request.format == "oggopus" else "wav"
+
+            return Response(
+                content=audio_data,
+                media_type=content_type,
+                headers={
+                    "Content-Disposition": f"attachment; filename=synthesized.{file_extension}",
+                    "Cache-Control": "no-cache",
+                },
+            )
 
     except Exception as e:
         logger.error(f"Error during synthesis: {str(e)}")
-        # Clean up temporary file in case of error
-        try:
-            Path(temp_path).unlink(missing_ok=True)
-        except:
-            pass
-
         raise HTTPException(
             status_code=500, detail=f"Synthesis failed: {str(e)}"
         )

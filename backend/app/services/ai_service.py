@@ -5,8 +5,6 @@ AI service implementation using OpenAI client with support for YandexGPT and Oll
 import json
 from typing import Any, Dict, List, Optional
 
-from pydantic import ValidationError
-
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.ai_response import AIResponse
@@ -17,6 +15,9 @@ from app.services.ai_providers import (
     ProviderResponse,
     get_provider,
 )
+from app.services.utils.last_user_content import get_last_user_content
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 
@@ -38,7 +39,11 @@ class AIService:
             self.provider = await get_provider(self.provider_name)
 
     async def generate_response(
-        self, messages: List[Dict[str, Any]], prompt: Prompt
+        self,
+        messages: List[Dict[str, Any]],
+        prompt: Prompt,
+        session_id: Optional[str] = None,
+        correlation_id: Optional[str] = None,
     ) -> AIResponse | Dict[str, Any]:
         """Generate AI response using the configured provider.
 
@@ -46,9 +51,20 @@ class AIService:
         objects). Parsing and validation delegated to `ai_parser.parse_ai_response`.
         """
         try:
-            raw = await self._generate_openai_response(messages, prompt)
+            raw = await self._generate_openai_response(
+                messages,
+                prompt,
+                session_id=session_id,
+                correlation_id=correlation_id,
+            )
         except Exception as e:
-            logger.exception(f"Unexpected error in {self.provider_name}: {e}")
+            logger.exception(
+                f"Unexpected error in {self.provider_name}: {e}",
+                extra={
+                    "session_id": session_id,
+                    "correlation_id": correlation_id,
+                },
+            )
             raise
 
         # If provider already returned a dict/AIResponse-like dict, try to parse
@@ -67,7 +83,12 @@ class AIService:
         return parsed
 
     async def classify_query(
-        self, messages: List[Dict[str, Any]], prompt: Prompt
+        self,
+        messages: List[Dict[str, Any]],
+        prompt: Prompt,
+        session_id: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
     ) -> Dict[str, Any]:
         """Run a lightweight classification of the user's intent and extract slots.
 
@@ -76,10 +97,9 @@ class AIService:
         # Build a classification prompt that returns canonical intents and examples
 
         # Prepare messages: system prompt + only the last user message
-        last_user = ""
-        if messages:
-            last = messages[-1]
-            last_user = last.get("content")
+        last_user = await get_last_user_content(
+            messages, session_id=session_id, db=db
+        )
 
         base_messages = [{"role": "system", "content": prompt.content}]
         if last_user:
@@ -129,11 +149,22 @@ class AIService:
 
                 votes.append(parsed)
         except Exception:
-            logger.exception("AI provider classification failed")
+            logger.exception(
+                "AI provider classification failed",
+                extra={
+                    "session_id": session_id,
+                    "correlation_id": correlation_id,
+                },
+            )
             raise
 
         logger.info(
-            "AI classification received", extra={"snippets": raw_snippets}
+            "AI classification received",
+            extra={
+                "snippets": raw_snippets,
+                "session_id": session_id,
+                "correlation_id": correlation_id,
+            },
         )
 
         # Aggregate votes by intent
@@ -155,7 +186,11 @@ class AIService:
         return parsed
 
     async def _generate_openai_response(
-        self, messages: List[Dict[str, Any]], prompt: Prompt
+        self,
+        messages: List[Dict[str, Any]],
+        prompt: Prompt,
+        session_id: Optional[str] = None,
+        correlation_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Generate response using AI provider"""
         # Support two input formats for `messages`:
@@ -184,17 +219,43 @@ class AIService:
         # Perform the API request via provider
         try:
             await self._ensure_provider()
+            # Prepare JSON-serializable provider identifier for logging
+            provider_ident = None
+            try:
+                if self.provider is not None:
+                    cls = getattr(self.provider, "__class__", None)
+                    if cls is not None:
+                        provider_ident = f"{cls.__module__}.{cls.__name__}"
+            except Exception:
+                provider_ident = None
+
+            logger.debug(
+                "Calling AI provider.create_completion",
+                extra={
+                    "provider": provider_ident,
+                    "session_id": session_id,
+                    "correlation_id": correlation_id,
+                },
+            )
             response = await self.provider.create_completion(
                 openai_messages, temperature=TEMPERATURE, max_tokens=MAX_TOKENS
             )
         except Exception:
-            logger.exception("AI provider request failed")
+            logger.exception(
+                "AI provider request failed",
+                extra={
+                    "session_id": session_id,
+                    "correlation_id": correlation_id,
+                },
+            )
             raise
 
         # Provider returns ProviderResponse with extracted `content` and `raw`
+        model_name = None
         if isinstance(response, ProviderResponse):
             response_content = response.content
             raw = response.raw
+            model_name = getattr(response, "model", None)
         else:
             # backward compatibility: try to treat response as raw object
             raw = response
@@ -203,9 +264,30 @@ class AIService:
             except Exception:
                 response_content = ""
 
+        # Fallback: prefer response.model, then provider.model, then settings.ai.provider
+        if not model_name:
+            try:
+                model_name = getattr(response, "model", None)
+            except Exception:
+                model_name = None
+        if not model_name:
+            try:
+                model_name = getattr(self.provider, "model", None)
+            except Exception:
+                model_name = None
+        if not model_name:
+            model_name = getattr(settings, "ai", None) and getattr(
+                settings.ai, "provider", None
+            )
+
         logger.info(
             "AI response received",
-            extra={"snippet": (response_content or "")[:200]},
+            extra={
+                "snippet": (response_content or "")[:200],
+                "model": model_name,
+                "session_id": session_id,
+                "correlation_id": correlation_id,
+            },
         )
 
         if response_content:

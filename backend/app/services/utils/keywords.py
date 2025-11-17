@@ -1,9 +1,9 @@
+import asyncio
 import re
 from typing import Optional
 
-from pymorphy3 import MorphAnalyzer
-
 from app.core.logging import get_logger
+from pymorphy3 import MorphAnalyzer
 
 logger = get_logger(__name__)
 
@@ -12,7 +12,7 @@ RUS_VOWELS = set("аеёиоуыэюя")
 
 
 def _strip_suffix(word: str) -> str:
-    """Recursively remove trailing vowels and 'й' from a Russian word"""
+    """Recursively remove trailing vowels and 'й' from a Russian word."""
     if not word:
         return word
     last = word[-1]
@@ -21,8 +21,10 @@ def _strip_suffix(word: str) -> str:
     return word
 
 
-def prepare_keywords(query: Optional[str]) -> Optional[str]:
-    """Convert user input into FULLTEXT BOOLEAN MODE string for MySQL"""
+def _prepare_keywords_sync(
+    query: Optional[str], require_plus: bool
+) -> Optional[str]:
+    """Synchronous helper to prepare keywords for fulltext search."""
     if not query:
         return None
 
@@ -40,16 +42,28 @@ def prepare_keywords(query: Optional[str]) -> Optional[str]:
         stem = _strip_suffix(lemma)
 
         if len(stem) >= 3:
-            lemmas.append(f"+{stem}*")
+            prefix = "+" if require_plus else ""
+            lemmas.append(f"{prefix}{stem}*")
 
     return " ".join(lemmas) if lemmas else None
 
 
-def prepare_item_name(item_name: Optional[str]) -> Optional[list]:
-    """Prepare item_name for matching: return list of stems (strings) or None.
+async def prepare_keywords(query: Optional[str]) -> Optional[str]:
+    """Convert user input into FULLTEXT BOOLEAN MODE string for MySQL."""
+    if not query:
+        return None
+    return await asyncio.to_thread(_prepare_keywords_sync, query, True)
 
-    Example: 'белая тарелка' -> ['бел', 'тарелк']
-    """
+
+async def prepare_keywords_relaxed(query: Optional[str]) -> Optional[str]:
+    """Convert user input into a LESS STRICT FULLTEXT BOOLEAN MODE string for MySQL."""
+    if not query:
+        return None
+    return await asyncio.to_thread(_prepare_keywords_sync, query, False)
+
+
+def _prepare_item_name_sync(item_name: Optional[str]) -> Optional[list]:
+    """Synchronous helper preparing item name stems."""
     if not item_name:
         return None
 
@@ -72,12 +86,21 @@ def prepare_item_name(item_name: Optional[str]) -> Optional[list]:
     return stems if stems else None
 
 
-def filter_products_by_item_name(rows: list, item_name: Optional[str]) -> list:
+async def prepare_item_name(item_name: Optional[str]) -> Optional[list]:
+    """Prepare item_name for matching: return list of stems (strings) or None."""
+    if not item_name:
+        return None
+    return await asyncio.to_thread(_prepare_item_name_sync, item_name)
+
+
+async def filter_products_by_item_name(
+    rows: list, item_name: Optional[str]
+) -> list:
     """Filter list of product rows (mappings/dicts) by prepared item_name."""
     if not item_name or not rows:
         return rows
 
-    query_stems = prepare_item_name(item_name)
+    query_stems = await prepare_item_name(item_name)
     if not query_stems:
         return rows
 
@@ -110,8 +133,8 @@ def filter_products_by_item_name(rows: list, item_name: Optional[str]) -> list:
     return filtered
 
 
-def prepare_color(color: Optional[str]) -> Optional[list]:
-    """Prepare color string into normalized stems for matching."""
+def _prepare_color_sync(color: Optional[str]) -> Optional[list]:
+    """Synchronous helper preparing color stems."""
     if not color:
         return None
 
@@ -134,13 +157,20 @@ def prepare_color(color: Optional[str]) -> Optional[list]:
     return stems if stems else None
 
 
-def filter_products_by_color(rows: list, color: Optional[str]) -> list:
+async def prepare_color(color: Optional[str]) -> Optional[list]:
+    """Prepare color string into normalized stems for matching."""
+    if not color:
+        return None
+    return await asyncio.to_thread(_prepare_color_sync, color)
+
+
+async def filter_products_by_color(rows: list, color: Optional[str]) -> list:
     """Filter list of product rows by prepared color stems."""
 
     if not color or not rows:
         return rows
 
-    color_stems = prepare_color(color)
+    color_stems = await prepare_color(color)
     if not color_stems:
         return rows
 

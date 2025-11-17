@@ -5,6 +5,7 @@ Configuration module for Chat AI Widget Backend
 import os
 from pathlib import Path
 from typing import List, Optional, Union
+from urllib.parse import quote_plus
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -70,10 +71,44 @@ class DatabaseSettings(BaseSettings):
     host: str = Field(default="127.0.0.1", description="PostgreSQL host")
     port: int = Field(default=5432, description="PostgreSQL port")
 
+    # Connection pool settings
+    pool_size: int = Field(default=20, description="Connection pool size")
+    max_overflow: int = Field(
+        default=30, description="Max overflow connections"
+    )
+    pool_timeout: int = Field(
+        default=30, description="Pool timeout in seconds"
+    )
+    pool_recycle: int = Field(
+        default=3600, description="Pool recycle time in seconds"
+    )
+
+    # Connection settings
+    connect_timeout: int = Field(
+        default=60, description="Connection timeout in seconds"
+    )
+    statement_timeout: int = Field(
+        default=300000, description="Statement timeout in milliseconds"
+    )
+
+    # SSL settings
+    ssl_mode: str = Field(
+        default="prefer", description="SSL mode for connection"
+    )
+
+    @field_validator("user", "password", "db")
+    @classmethod
+    def validate_required_fields(cls, v):
+        if not v or not v.strip():
+            raise ValueError("Field cannot be empty")
+        return v.strip()
+
     @property
     def url(self):
+        # Escape special characters in password
+        escaped_password = quote_plus(self.password)
         return (
-            f"postgresql+asyncpg://{self.user}:{self.password}@"
+            f"postgresql+asyncpg://{self.user}:{escaped_password}@"
             f"{self.host}:{self.port}/{self.db}"
         )
 
@@ -124,6 +159,25 @@ class AISettings(BaseSettings):
         description="Path to prompts YAML",
     )
     speech_provider: str = Field(default="yandex")
+    image_product_search_mode: str = Field(
+        default="candidates",
+        description="Image-to-product search strategy: keywords|candidates",
+    )
+    image_product_max_candidates: int = Field(
+        default=5, description="Max product candidates provided by VLM"
+    )
+    image_product_max_synonyms: int = Field(
+        default=2,
+        description="Max synonym attempts per candidate in candidate search mode",
+    )
+    image_product_search_limit: int = Field(
+        default=50,
+        description="Max amount of products to fetch per candidate attempt",
+    )
+    image_product_min_results: int = Field(
+        default=20,
+        description="Min product cards before triggering keyword fallback",
+    )
 
 
 class YandexAISettings(BaseSettings):
@@ -143,6 +197,23 @@ class YandexAISettings(BaseSettings):
     model: str = Field(default="yandexgpt-lite")
 
 
+class YandexVisionSettings(BaseSettings):
+    """
+    Yandex Vision API configuration settings.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="yandex_vision_",
+        extra="ignore",
+    )
+
+    api_key: str = Field(..., description="Yandex Vision API key")
+    folder_id: str = Field(..., description="Yandex folder ID")
+    model: str = Field(default="gemma-3-27b-it", description="VLM model name")
+
+
 class OllamaSettings(BaseSettings):
     """
     Ollama configuration settings.
@@ -158,7 +229,8 @@ class OllamaSettings(BaseSettings):
     protocol: str = Field(default="http")
     host: str = Field(default="127.0.0.1")
     port: int = Field(default=11434)
-    model: str = Field(default="gpt-oss:20b")
+    model: str = Field(default="gemma3:12b")  # gpt-oss:20b
+    vlm_model: str = Field(default="gemma3:12b")
 
     @property
     def url(self) -> str:
@@ -187,7 +259,7 @@ class SecuritySettings(BaseSettings):
     )
     # CORS
     cors_origins: str = Field(
-        default="http://localhost:3000,http://localhost:8080",
+        default="http://localhost:3000,http://localhost:8080,http://localhost:8085",
         description="CORS origins",
     )
 
@@ -284,6 +356,7 @@ class Settings(BaseSettings):
     products_db: MySQLSettings = MySQLSettings()
     ai: AISettings = AISettings()
     yandexai: YandexAISettings = YandexAISettings()
+    yandex_vision: YandexVisionSettings = YandexVisionSettings()
     ollama: OllamaSettings = OllamaSettings()
     security: SecuritySettings = SecuritySettings()
     log: LoggingSettings = LoggingSettings()

@@ -5,6 +5,7 @@ WebSocket handler for real-time chat functionality
 import asyncio
 import json
 from typing import Callable, List, Optional
+from uuid import uuid4
 
 from fastapi import Depends, WebSocket, WebSocketDisconnect
 from fastapi.websockets import WebSocketState
@@ -38,7 +39,9 @@ async def websocket_handler(
     connection_id = f"{session_id}_{id(websocket)}"
     await manager.connect(websocket, connection_id, session_id)
 
-    async def _run_ai_task(messages_for_ai: List[dict]) -> None:
+    async def _run_ai_task(
+        messages_for_ai: List[dict], correlation_id: Optional[str]
+    ) -> None:
         """Run AI orchestration and send result to session safely."""
         try:
             # Load prompts via existing provider
@@ -47,7 +50,12 @@ async def websocket_handler(
             prompts: PromptFile = await get_prompts()
 
             payload = await generate_and_persist_ai(
-                db, session_id, messages_for_ai, prompts, mysql_db_provider()
+                db,
+                session_id,
+                messages_for_ai,
+                prompts,
+                mysql_db_provider(),
+                correlation_id=correlation_id,
             )
 
             # Expect generate_and_persist_ai to return an AIResponse instance
@@ -179,10 +187,17 @@ async def websocket_handler(
                     # ### Cancel any existing AI task for this session
                     # await manager.cancel_ai_task_for_session(session_id)
 
+                    # Ensure a correlation_id exists for tracing this user message and subsequent AI work
+                    incoming_meta = ws_message.message_metadata or {}
+                    corr = incoming_meta.get("correlation_id") or str(uuid4())
+                    # attach correlation to metadata and message
+                    incoming_meta["correlation_id"] = corr
+
                     user_message = ChatMessageCreate(
                         message_type="user",
                         content=ws_message.content,
-                        message_metadata=ws_message.message_metadata or {},
+                        message_metadata=incoming_meta,
+                        correlation_id=corr,
                     )
                     await chat_service.add_message(
                         db, session_id, user_message
@@ -194,7 +209,7 @@ async def websocket_handler(
 
                     # Create and track AI task
                     ai_task = asyncio.create_task(
-                        _run_ai_task(messages_for_ai)
+                        _run_ai_task(messages_for_ai, corr)
                     )
                     manager.active_ai_tasks[session_id] = ai_task
 

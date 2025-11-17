@@ -4,8 +4,6 @@ Service for searching products in MySQL database - SQL builder only
 
 from typing import Any, Dict, List, Optional
 
-from app.services.utils.keywords import prepare_keywords
-
 
 class ProductSQLQueryBuilder:
     """Builder for product search SQL and parameters."""
@@ -43,10 +41,8 @@ class ProductSQLQueryBuilder:
             self.sql_parts.append("AND c.price <= :price_max")
             self.params["price_max"] = price_max
 
-    def add_keywords_filter(self, keywords: Optional[str]) -> Optional[int]:
-        # Prepare keywords for fulltext boolean search; if preparation
-        # yields nothing, skip adding the fulltext clause.
-        ft_keywords = prepare_keywords(keywords)
+    def add_keywords_filter(self, ft_keywords: Optional[str]) -> Optional[int]:
+        # If prepared keywords are not available, skip adding the clause.
         if not ft_keywords:
             return None
 

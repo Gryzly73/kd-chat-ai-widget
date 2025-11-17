@@ -1,8 +1,7 @@
 from typing import Any, Dict, List
 
-from pydantic import BaseModel, Field
-
 from app.schemas.chat import ProductCard
+from pydantic import BaseModel, Field
 
 
 class AIProductsQuery(BaseModel):

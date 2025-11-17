@@ -2,16 +2,20 @@
 MySQL database connection and session management
 """
 
+import asyncio
 from typing import AsyncGenerator, Callable
 
-from app.core.config import settings
-from app.core.logging import get_logger
+from sqlalchemy.exc import DisconnectionError
+from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
 from sqlalchemy.orm import declarative_base
+
+from app.core.config import settings
+from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -35,16 +39,56 @@ MySQLBase = declarative_base()
 
 
 async def get_mysql_db() -> AsyncGenerator:
-    """Dependency to get MySQL database session"""
-    async with AsyncMySQLSessionLocal() as session:
+    """Dependency to get MySQL database session with retry mechanism"""
+    retry_count = 0
+    max_retries = 3
+
+    while retry_count < max_retries:
         try:
-            yield session
+            async with AsyncMySQLSessionLocal() as session:
+                try:
+                    yield session
+                    break  # Success, exit retry loop
+                except DisconnectionError as e:
+                    await session.rollback()
+                    logger.warning(
+                        "MySQL connection error, retrying",
+                        error=str(e),
+                        retry_count=retry_count + 1,
+                        max_retries=max_retries,
+                    )
+                    if retry_count < max_retries - 1:
+                        retry_count += 1
+                        await asyncio.sleep(
+                            min(2**retry_count, 10)
+                        )  # Exponential backoff
+                        continue
+                    else:
+                        logger.error(
+                            "MySQL connection failed after all retries",
+                            error=str(e),
+                        )
+                        raise
+                except SQLTimeoutError as e:
+                    await session.rollback()
+                    logger.error("MySQL timeout error", error=str(e))
+                    raise
+                except Exception as e:
+                    await session.rollback()
+                    logger.error("MySQL database session error", error=str(e))
+                    raise
+                finally:
+                    # Session is automatically closed by async context manager
+                    pass
         except Exception as e:
-            await session.rollback()
-            logger.error("MySQL database session error", error=str(e))
-            raise
-        finally:
-            await session.close()
+            if retry_count >= max_retries - 1:
+                logger.error(
+                    "Failed to create MySQL session after all retries",
+                    error=str(e),
+                )
+                raise
+            retry_count += 1
+            await asyncio.sleep(min(2**retry_count, 10))
 
 
 def mysql_db_provider() -> Callable[[], AsyncGenerator]:

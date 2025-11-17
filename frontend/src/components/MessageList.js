@@ -18,6 +18,7 @@ import TypingIndicator from "./TypingIndicator";
 import UserAvatarIcon from "./UserAvatarIcon";
 import BotAvatarIcon from "./BotAvatarIcon";
 import ChatBackgroundIcon from "./ChatBackgroundIcon";
+import MessageImagePreview from "./MessageImagePreview";
 
 const fadeIn = keyframes`
   from { opacity: 0; transform: translateY(10px); }
@@ -311,6 +312,22 @@ const ViewButton = styled.button`
   cursor: pointer;
   font-size: ${(props) => props.theme.fontSizes.xs};
 `;
+// Anchor variant for view links so browser context menu supports "Open in new tab"
+const ViewAnchor = styled.a`
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.primary};
+  color: #fff;
+  border: none;
+  border-radius: ${(props) => props.theme.borderRadius.sm};
+  padding: ${(props) => props.theme.spacing.xs}
+    ${(props) => props.theme.spacing.sm};
+  cursor: pointer;
+  font-size: ${(props) => props.theme.fontSizes.xs};
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+`;
 
 const NavigationLinks = styled.div`
   display: flex;
@@ -356,6 +373,22 @@ const NavActionButton = styled.button`
   cursor: pointer;
   font-size: ${(props) => props.theme.fontSizes.xs};
 `;
+// Anchor variant for navigation links to enable browser "Open in new tab"
+const NavActionAnchor = styled.a`
+  ${focusStyles}
+  background: ${(props) => props.theme.colors.primary};
+  color: #fff;
+  border: none;
+  border-radius: ${(props) => props.theme.borderRadius.sm};
+  padding: ${(props) => props.theme.spacing.xs}
+    ${(props) => props.theme.spacing.sm};
+  cursor: pointer;
+  font-size: ${(props) => props.theme.fontSizes.xs};
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+`;
 
 const QuickReplies = styled.div`
   display: flex;
@@ -389,6 +422,21 @@ const QuickReply = styled.button`
   }
 `;
 
+const ImageMessageContainer = styled.div`
+  margin-top: ${(props) => props.theme.spacing.sm};
+  padding: ${(props) => props.theme.spacing.sm};
+  background: ${(props) => props.theme.colors.backgroundLight};
+  border-radius: ${(props) => props.theme.borderRadius.md};
+  border: 1px solid ${(props) => props.theme.colors.border};
+`;
+
+const ImageLabel = styled.div`
+  font-size: ${(props) => props.theme.fontSizes.xs};
+  color: ${(props) => props.theme.colors.textMuted};
+  margin-bottom: ${(props) => props.theme.spacing.xs};
+  font-style: italic;
+`;
+
 // Move markdown plugin config outside component to avoid re-creation
 const MARKDOWN_PLUGINS = {
   remarkPlugins: [remarkGfm],
@@ -418,6 +466,40 @@ const shouldGroupWithPrevious = (prev, curr) => {
   return Math.abs(currTime - prevTime) < 5 * 60 * 1000; // 5 minutes
 };
 
+// Helper function to parse image messages
+const parseImageMessage = (content, message) => {
+  // Check for AI response with image description format
+  const imageRegex = /^\[Изображение: ([^\]]+)\]\s*\n\n(.*)$/s;
+  const match = content.match(imageRegex);
+
+  if (match) {
+    return {
+      hasImage: true,
+      imageName: match[1],
+      description: match[2],
+      isFileMessage: false,
+    };
+  }
+
+  // Check for user file upload message format
+  const fileRegex = /^Отправлен файл (.+)$/;
+  const fileMatch = content.match(fileRegex);
+
+  if (fileMatch && message?.imageData) {
+    return {
+      hasImage: true,
+      isFileMessage: true,
+      fileName: fileMatch[1],
+      imageSrc: message.imageData,
+    };
+  }
+
+  return {
+    hasImage: false,
+    content: content,
+  };
+};
+
 // Memoized MessageItem to reduce re-renders
 const MessageItem = React.memo(
   function MessageItem({ message, showAvatar, showTime, onSendMessage }) {
@@ -436,6 +518,11 @@ const MessageItem = React.memo(
     }, [message.navigation_info]);
     const wrapperRef = React.useRef(null);
     const contentRef = React.useRef(null);
+
+    // Parse message content for images
+    const parsedMessage = React.useMemo(() => {
+      return parseImageMessage(message.content, message);
+    }, [message.content, message.imageData]);
 
     React.useEffect(() => {
       // Diagnostic logging in development to inspect layout issues
@@ -480,12 +567,31 @@ const MessageItem = React.memo(
             $isError={message.type === "error"}
             $isStreaming={message.isStreaming}
           >
-            <ReactMarkdown
-              {...MARKDOWN_PLUGINS}
-              components={markdownComponents}
-            >
-              {message.content}
-            </ReactMarkdown>
+            {parsedMessage.hasImage ? (
+              parsedMessage.isFileMessage ? (
+                <MessageImagePreview
+                  fileName={parsedMessage.fileName}
+                  imageSrc={parsedMessage.imageSrc}
+                />
+              ) : (
+                <ImageMessageContainer>
+                  <ImageLabel>{parsedMessage.imageName}</ImageLabel>
+                  <ReactMarkdown
+                    {...MARKDOWN_PLUGINS}
+                    components={markdownComponents}
+                  >
+                    {parsedMessage.description}
+                  </ReactMarkdown>
+                </ImageMessageContainer>
+              )
+            ) : (
+              <ReactMarkdown
+                {...MARKDOWN_PLUGINS}
+                components={markdownComponents}
+              >
+                {message.content}
+              </ReactMarkdown>
+            )}
           </MessageBubble>
 
           {/* Render message time under the bubble */}
@@ -520,15 +626,26 @@ const MessageItem = React.memo(
                       </ProductPrice>
                     )}
                     <ProductActions>
-                      <ViewButton
-                        onClick={() => {
-                          if (card.product_url)
-                            window.open(card.product_url, "_self");
-                        }}
-                        disabled={!card.product_url}
-                      >
-                        Посмотреть
-                      </ViewButton>
+                      {card.product_url ? (
+                        <ViewAnchor
+                          href={card.product_url}
+                          target="_self"
+                          rel="noopener noreferrer"
+                          title={card.name || "Открыть"}
+                        >
+                          Посмотреть
+                        </ViewAnchor>
+                      ) : (
+                        <ViewButton
+                          onClick={() => {
+                            if (card.product_url)
+                              window.open(card.product_url, "_self");
+                          }}
+                          disabled={!card.product_url}
+                        >
+                          Посмотреть
+                        </ViewButton>
+                      )}
                     </ProductActions>
                   </ProductInfo>
                 </ProductCard>
@@ -547,16 +664,26 @@ const MessageItem = React.memo(
                   return (
                     <NavItem key={item.url || item.name || idx}>
                       <NavName>{name}</NavName>
-                      <NavActionButton
-                        onClick={() => {
-                          if (url) window.open(url, "_self");
-                          else if (onSendMessage)
-                            onSendMessage(`/go ${item.name || name}`);
-                        }}
-                        disabled={!url && !onSendMessage}
-                      >
-                        Перейти
-                      </NavActionButton>
+                      {url ? (
+                        <NavActionAnchor
+                          href={url}
+                          target="_self"
+                          rel="noopener noreferrer"
+                          title={name}
+                        >
+                          Перейти
+                        </NavActionAnchor>
+                      ) : (
+                        <NavActionButton
+                          onClick={() => {
+                            if (onSendMessage)
+                              onSendMessage(`/go ${item.name || name}`);
+                          }}
+                          disabled={!onSendMessage}
+                        >
+                          Перейти
+                        </NavActionButton>
+                      )}
                     </NavItem>
                   );
                 }

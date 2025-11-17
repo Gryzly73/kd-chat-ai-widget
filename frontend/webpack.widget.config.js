@@ -37,6 +37,13 @@ module.exports = {
         use: ["style-loader", "css-loader"],
       },
       {
+        test: /\.(png|jpe?g|gif|webp|avif)$/i,
+        type: "asset/resource",
+        generator: {
+          filename: "assets/images/[name].[hash][ext]",
+        },
+      },
+      {
         test: /\.svg$/i,
         type: "asset/resource",
         generator: {

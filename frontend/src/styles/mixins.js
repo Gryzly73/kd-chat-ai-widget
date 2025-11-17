@@ -36,7 +36,7 @@ export const focusStyles = css`
   &:focus-visible {
     outline: 2px solid ${(props) => props.theme.colors.primary};
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.2);
+    box-shadow: 0 0 0 4px ${(props) => props.theme.colors.primary + "33"};
   }
 
   &:focus:not(:focus-visible) {

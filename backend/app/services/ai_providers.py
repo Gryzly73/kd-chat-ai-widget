@@ -6,11 +6,10 @@ import asyncio
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
-from openai import AsyncOpenAI
-from pydantic import BaseModel
-
 from app.core.config import settings
 from app.core.logging import get_logger
+from openai import AsyncOpenAI
+from pydantic import BaseModel
 
 logger = get_logger(__name__)
 
@@ -24,6 +23,8 @@ class ProviderResponse(BaseModel):
 
     content: str
     raw: Any
+    # optional model name/version reported by provider
+    model: Optional[str] = None
 
 
 class BaseAIProvider(ABC):
@@ -56,6 +57,15 @@ class YandexProvider(BaseAIProvider):
         max_tokens: int,
     ) -> Any:
         """Forward request to Yandex-compatible AsyncOpenAI client."""
+
+        logger.debug(
+            "Creating completion",
+            extra={
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            },
+        )
         raw = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,
@@ -66,7 +76,7 @@ class YandexProvider(BaseAIProvider):
             content = raw.choices[0].message.content
         except Exception:
             content = ""
-        return ProviderResponse(content=content, raw=raw)
+        return ProviderResponse(content=content, raw=raw, model=self.model)
 
 
 class OllamaProvider(BaseAIProvider):
@@ -95,7 +105,7 @@ class OllamaProvider(BaseAIProvider):
             content = raw.choices[0].message.content
         except Exception:
             content = ""
-        return ProviderResponse(content=content, raw=raw)
+        return ProviderResponse(content=content, raw=raw, model=self.model)
 
 
 async def get_provider(name: str) -> BaseAIProvider:
