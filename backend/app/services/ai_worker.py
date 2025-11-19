@@ -372,6 +372,9 @@ class AIRequestHandler:
             )
 
             # Use vector search if search_mode is "vector"
+            # NOTE: For sessions with suffix "_vector", search_mode is set to "dialog_extraction"
+            # and processing goes through dialog_extraction_service, not through this code path.
+            # This code may be used for other cases where search_mode="vector" is explicitly set.
             if self.search_mode == "vector":
                 try:
                     from app.services.vector_product_service import vector_product_service

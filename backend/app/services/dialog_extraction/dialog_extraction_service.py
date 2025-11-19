@@ -43,6 +43,20 @@ except Exception as e:
 
 class DialogExtractionService:
     """Сервис для диалогового извлечения характеристик товаров"""
+    
+    # Константы для фильтрации полей
+    FILTERABLE_FIELDS = ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']
+    
+    # Словарь русских названий полей для предупреждений
+    FIELD_NAMES_RU = {
+        'material': 'материал',
+        'color': 'цвет',
+        'size': 'размер',
+        'purpose': 'назначение',
+        'style': 'стиль',
+        'design_details': 'детали дизайна',
+        'features': 'особые свойства'
+    }
 
     def __init__(self):
         self._contexts: Dict[str, DialogContext] = {}  # Хранение контекста в памяти
@@ -50,6 +64,23 @@ class DialogExtractionService:
         self._cleanup_task: Optional[asyncio.Task] = None
         self._cleanup_interval = 300  # 5 минут в секундах
         self._context_timeout = 300  # 5 минут таймаут для контекста
+        
+        # Кэш эмбеддингов для оптимизации
+        self._embeddings_cache: Dict[str, List[float]] = {}
+        self._embedding_service: Optional[Any] = None
+        self._is_embedding_async: Optional[bool] = None
+        
+        # Инициализируем UniversalEmbeddingService один раз
+        try:
+            from scripts.core.universal_embedding_service import UniversalEmbeddingService
+            self._embedding_service = UniversalEmbeddingService()
+            # Проверяем, является ли метод асинхронным (один раз при инициализации)
+            import inspect
+            self._is_embedding_async = inspect.iscoroutinefunction(self._embedding_service.generate_embedding)
+        except ImportError:
+            logger.warning("UniversalEmbeddingService not available, embeddings will not be cached")
+            self._embedding_service = None
+            self._is_embedding_async = False
 
         # Запускаем периодическую очистку
         self._start_cleanup_task()
@@ -216,7 +247,8 @@ class DialogExtractionService:
         self, 
         extracted_name: Optional[str], 
         product_name: Optional[str],
-        require_exact: bool = False
+        require_exact: bool = False,
+        original_query: Optional[str] = None
     ) -> bool:
         """
         Проверить соответствие названия товара извлеченному названию из запроса.
@@ -243,18 +275,43 @@ class DialogExtractionService:
         # Проверка гендерных характеристик (мужской/женский)
         # Если в запросе указан гендер, а в товаре - противоположный, это несоответствие
         gender_keywords = {
-            'мужской': ['мужской', 'муж', 'для мужчин'],
-            'женский': ['женский', 'жен', 'для женщин']
+            'мужской': ['мужской', 'муж', 'для мужчин', 'мужская', 'мужские'],
+            'женский': ['женский', 'жен', 'для женщин', 'женская', 'женские']
         }
         
         extracted_gender = None
         product_gender = None
         
-        # Определяем гендер из запроса
+        # Определяем гендер из извлеченного названия
         for gender, keywords in gender_keywords.items():
             if any(keyword in extracted_lower for keyword in keywords):
                 extracted_gender = gender
                 break
+        
+        # Если гендер не найден в извлеченном названии, проверяем исходный запрос
+        if not extracted_gender and original_query:
+            original_query_lower = original_query.lower().strip()
+            for gender, keywords in gender_keywords.items():
+                if any(keyword in original_query_lower for keyword in keywords):
+                    extracted_gender = gender
+                    logger.debug(f"Name match: Found gender '{gender}' in original query: '{original_query}'")
+                    break
+        
+        # Если гендер все еще не найден, проверяем extracted_fields (features, style, purpose)
+        # Это помогает, когда пользователь уточняет "мужской" после "костюм"
+        # Используем сохраненные extracted_fields из perform_search
+        if not extracted_gender and hasattr(self, '_last_extracted_fields') and self._last_extracted_fields:
+            # Проверяем все поля extracted_fields на наличие гендерных слов
+            for field_name, field_value in self._last_extracted_fields.items():
+                if field_value and isinstance(field_value, str) and field_value.strip():
+                    field_lower = field_value.lower().strip()
+                    for gender, keywords in gender_keywords.items():
+                        if any(keyword in field_lower for keyword in keywords):
+                            extracted_gender = gender
+                            logger.debug(f"Name match: Found gender '{gender}' in extracted_fields['{field_name}']: '{field_value}'")
+                            break
+                    if extracted_gender:
+                        break
         
         # Определяем гендер из названия товара
         for gender, keywords in gender_keywords.items():
@@ -263,12 +320,24 @@ class DialogExtractionService:
                 break
         
         # Если гендеры указаны и не совпадают - это несоответствие
+        # ВАЖНО: Если в запросе указан гендер, а в товаре противоположный - строгое несоответствие
         if extracted_gender and product_gender and extracted_gender != product_gender:
             logger.debug(
                 f"Name match: GENDER MISMATCH - extracted '{extracted_lower}' (gender: {extracted_gender}) "
                 f"vs product '{product_lower}' (gender: {product_gender})"
             )
             return False
+        
+        # Если в запросе указан гендер, а в товаре противоположный (даже если в товаре гендер не указан явно)
+        # Проверяем наличие противоположных гендерных слов в названии товара
+        if extracted_gender:
+            opposite_keywords = gender_keywords['женский'] if extracted_gender == 'мужской' else gender_keywords['мужской']
+            if any(keyword in product_lower for keyword in opposite_keywords):
+                logger.debug(
+                    f"Name match: GENDER MISMATCH (opposite found) - extracted '{extracted_lower}' (gender: {extracted_gender}) "
+                    f"vs product '{product_lower}' (contains opposite gender)"
+                )
+                return False
         
         # Прямое совпадение (регистронезависимо)
         if extracted_lower == product_lower:
@@ -594,7 +663,7 @@ class DialogExtractionService:
         if similarity_thresholds:
             default_thresholds.update(similarity_thresholds)
         
-        fields_to_check = ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']
+        fields_to_check = self.FILTERABLE_FIELDS
         
         filtered_cards = []
         excluded_cards = []
@@ -649,6 +718,102 @@ class DialogExtractionService:
         
         return filtered_cards, excluded_cards
     
+    def _format_fields_for_embedding(
+        self, 
+        extracted_fields: Dict[str, str], 
+        product_fields: Optional[Dict[str, str]] = None,
+        include_fields: Optional[List[str]] = None
+    ) -> str:
+        """
+        Формирует текст для генерации эмбеддинга из полей.
+        
+        Args:
+            extracted_fields: Извлеченные поля из запроса
+            product_fields: Поля товара (опционально)
+            include_fields: Список полей для включения (если None, используются все)
+        
+        Returns:
+            Отформатированный текст для эмбеддинга
+        """
+        parts = []
+        
+        # Определяем, какие поля использовать
+        if include_fields is None:
+            # Для запроса используем name, category, purpose, room, occasion
+            include_fields = ['name', 'category', 'purpose', 'room', 'occasion']
+        
+        # Формируем части из extracted_fields
+        field_labels = {
+            'name': 'наименование',
+            'category': 'категория',
+            'purpose': 'назначение',
+            'room': 'помещение',
+            'occasion': 'повод'
+        }
+        
+        for field in include_fields:
+            label = field_labels.get(field, field)
+            value = extracted_fields.get(field, '').strip()
+            if value:
+                parts.append(f"{label}: {value}")
+        
+        # Если указаны product_fields, добавляем их
+        if product_fields:
+            for field in include_fields:
+                label = field_labels.get(field, field)
+                value = product_fields.get(field, '').strip()
+                if value:
+                    parts.append(f"{label}: {value}")
+        
+        return ", ".join(parts)
+    
+    async def _get_text_embedding_cached(self, text: str) -> Optional[List[float]]:
+        """
+        Получить эмбеддинг текста с кэшированием.
+        
+        Args:
+            text: Текст для получения эмбеддинга
+        
+        Returns:
+            Вектор эмбеддинга или None
+        """
+        if not text or not text.strip():
+            return None
+        
+        # Проверяем кэш
+        text_normalized = text.strip().lower()
+        if text_normalized in self._embeddings_cache:
+            logger.debug(f"[CACHE] Использован кэш эмбеддинга для текста: '{text[:50]}...'")
+            return self._embeddings_cache[text_normalized]
+        
+        # Если сервис недоступен, возвращаем None
+        if not self._embedding_service:
+            return None
+        
+        # Генерируем новый эмбеддинг
+        try:
+            if self._is_embedding_async:
+                embedding_result = await self._embedding_service.generate_embedding(text)
+            else:
+                embedding_result = self._embedding_service.generate_embedding(text)
+            
+            if embedding_result and hasattr(embedding_result, 'embedding') and embedding_result.embedding:
+                embedding = embedding_result.embedding
+                # Сохраняем в кэш
+                self._embeddings_cache[text_normalized] = embedding
+                # Ограничиваем размер кэша (LRU-подобное поведение)
+                if len(self._embeddings_cache) > 1000:
+                    # Удаляем первые 100 записей (старые)
+                    keys_to_remove = list(self._embeddings_cache.keys())[:100]
+                    for key in keys_to_remove:
+                        del self._embeddings_cache[key]
+                return embedding
+            else:
+                return None
+        except Exception as e:
+            logger.warning(f"Error generating embedding for text '{text[:50]}...': {e}", exc_info=True)
+            return None
+    
     async def _filter_results_by_semantic_match(
         self,
         results: List[Dict[str, Any]],
@@ -682,41 +847,21 @@ class DialogExtractionService:
         if not extracted_purpose and not extracted_room and not extracted_occasion and not extracted_name and not extracted_category:
             return results
         
-        # Импортируем UniversalEmbeddingService для генерации эмбеддингов
-        try:
-            from scripts.core.universal_embedding_service import UniversalEmbeddingService
-            embedding_service = UniversalEmbeddingService()
-        except ImportError:
+        # Используем предварительно инициализированный сервис
+        if not self._embedding_service:
             logger.warning("UniversalEmbeddingService not available, skipping semantic filtering")
             return results
         
         # Формируем текст запроса для сравнения
-        query_parts = []
-        if extracted_name:
-            query_parts.append(f"наименование: {extracted_name}")
-        if extracted_category:
-            query_parts.append(f"категория: {extracted_category}")
-        if extracted_purpose:
-            query_parts.append(f"назначение: {extracted_purpose}")
-        if extracted_room:
-            query_parts.append(f"помещение: {extracted_room}")
-        if extracted_occasion:
-            query_parts.append(f"повод: {extracted_occasion}")
-        query_text = ", ".join(query_parts)
+        query_text = self._format_fields_for_embedding(extracted_fields)
         
-        # Генерируем эмбеддинг запроса
+        # Генерируем эмбеддинг запроса (используем кэш)
         try:
-            # Проверяем, является ли метод асинхронным
-            import inspect
-            if inspect.iscoroutinefunction(embedding_service.generate_embedding):
-                query_embedding_result = await embedding_service.generate_embedding(query_text)
-            else:
-                query_embedding_result = embedding_service.generate_embedding(query_text)
+            query_embedding = await self._get_text_embedding_cached(query_text)
             
-            if not query_embedding_result or not query_embedding_result.embedding:
+            if not query_embedding:
                 logger.warning("Failed to generate query embedding, skipping semantic filtering")
                 return results
-            query_embedding = query_embedding_result.embedding
         except Exception as e:
             logger.warning(f"Error generating query embedding: {e}, skipping semantic filtering", exc_info=True)
             return results
@@ -727,24 +872,26 @@ class DialogExtractionService:
             payload = result.get("payload", {})
             
             # Формируем текст товара для сравнения
-            product_parts = []
-            product_name = payload.get("product_name", "")
-            product_category = payload.get("category_name", "")
-            product_purpose = payload.get("purpose", "")
-            product_room = payload.get("room", "")
-            product_occasion = payload.get("occasion", "")
+            product_fields = {
+                'name': payload.get("product_name", ""),
+                'category': payload.get("category_name", ""),
+                'purpose': payload.get("purpose", ""),
+                'room': payload.get("room", ""),
+                'occasion': payload.get("occasion", "")
+            }
             
-            # Добавляем name и category, если они есть в запросе
-            if extracted_name and product_name:
-                product_parts.append(f"наименование: {product_name}")
-            if extracted_category and product_category:
-                product_parts.append(f"категория: {product_category}")
-            if product_purpose:
-                product_parts.append(f"назначение: {product_purpose}")
-            if product_room:
-                product_parts.append(f"помещение: {product_room}")
-            if product_occasion:
-                product_parts.append(f"повод: {product_occasion}")
+            # Формируем текст только для полей, которые есть в запросе или в товаре
+            product_parts = []
+            if extracted_name and product_fields['name']:
+                product_parts.append(f"наименование: {product_fields['name']}")
+            if extracted_category and product_fields['category']:
+                product_parts.append(f"категория: {product_fields['category']}")
+            if product_fields['purpose']:
+                product_parts.append(f"назначение: {product_fields['purpose']}")
+            if product_fields['room']:
+                product_parts.append(f"помещение: {product_fields['room']}")
+            if product_fields['occasion']:
+                product_parts.append(f"повод: {product_fields['occasion']}")
             
             # Если у товара нет полей для сравнения, пропускаем его
             if not product_parts:
@@ -752,18 +899,12 @@ class DialogExtractionService:
             
             product_text = ", ".join(product_parts)
             
-            # Генерируем эмбеддинг товара
+            # Генерируем эмбеддинг товара (используем кэш)
             try:
-                # Проверяем, является ли метод асинхронным
-                import inspect
-                if inspect.iscoroutinefunction(embedding_service.generate_embedding):
-                    product_embedding_result = await embedding_service.generate_embedding(product_text)
-                else:
-                    product_embedding_result = embedding_service.generate_embedding(product_text)
+                product_embedding = await self._get_text_embedding_cached(product_text)
                 
-                if not product_embedding_result or not product_embedding_result.embedding:
+                if not product_embedding:
                     continue
-                product_embedding = product_embedding_result.embedding
                 
                 # Вычисляем косинусное сходство
                 similarity = self._cosine_similarity(query_embedding, product_embedding)
@@ -817,37 +958,27 @@ class DialogExtractionService:
         if not extracted_name and not extracted_category:
             return product_cards
         
-        # Импортируем UniversalEmbeddingService для генерации эмбеддингов
-        try:
-            from scripts.core.universal_embedding_service import UniversalEmbeddingService
-            embedding_service = UniversalEmbeddingService()
-        except ImportError:
+        # Используем предварительно инициализированный сервис
+        if not self._embedding_service:
             logger.warning("UniversalEmbeddingService not available, skipping semantic filtering")
             return product_cards
         
         # Формируем текст запроса для сравнения (только name и category)
-        query_parts = []
-        if extracted_name:
-            query_parts.append(f"наименование: {extracted_name}")
-        if extracted_category:
-            query_parts.append(f"категория: {extracted_category}")
-        query_text = ", ".join(query_parts)
+        query_text = self._format_fields_for_embedding(
+            extracted_fields, 
+            include_fields=['name', 'category']
+        )
         
         if not query_text:
             return product_cards
         
-        # Генерируем эмбеддинг запроса
+        # Генерируем эмбеддинг запроса (используем кэш)
         try:
-            import inspect
-            if inspect.iscoroutinefunction(embedding_service.generate_embedding):
-                query_embedding_result = await embedding_service.generate_embedding(query_text)
-            else:
-                query_embedding_result = embedding_service.generate_embedding(query_text)
+            query_embedding = await self._get_text_embedding_cached(query_text)
             
-            if not query_embedding_result or not query_embedding_result.embedding:
+            if not query_embedding:
                 logger.warning("Failed to generate query embedding, skipping semantic filtering")
                 return product_cards
-            query_embedding = query_embedding_result.embedding
         except Exception as e:
             logger.warning(f"Error generating query embedding: {e}, skipping semantic filtering", exc_info=True)
             return product_cards
@@ -868,17 +999,12 @@ class DialogExtractionService:
             
             product_text = ", ".join(product_parts)
             
-            # Генерируем эмбеддинг товара
+            # Генерируем эмбеддинг товара (используем кэш)
             try:
-                import inspect
-                if inspect.iscoroutinefunction(embedding_service.generate_embedding):
-                    product_embedding_result = await embedding_service.generate_embedding(product_text)
-                else:
-                    product_embedding_result = embedding_service.generate_embedding(product_text)
+                product_embedding = await self._get_text_embedding_cached(product_text)
                 
-                if not product_embedding_result or not product_embedding_result.embedding:
+                if not product_embedding:
                     continue
-                product_embedding = product_embedding_result.embedding
                 
                 # Вычисляем косинусное сходство
                 similarity = self._cosine_similarity(query_embedding, product_embedding)
@@ -1503,9 +1629,53 @@ class DialogExtractionService:
             return [], None, None, None, None
 
         try:
+            # Получаем последние сообщения пользователя для проверки гендерных характеристик (один раз для всего поиска)
+            # Собираем все последние сообщения пользователя, чтобы найти гендерные характеристики
+            # даже если они были указаны в уточнении (например, "мужской" после "костюм")
+            original_query = None
+            original_query_combined = None
+            
+            # Сначала проверяем conversation_history
+            if context.conversation_history:
+                recent_user_messages = [
+                    entry.get("message", "") 
+                    for entry in context.conversation_history[-5:]
+                    if entry.get("type") == "user" and entry.get("message", "").strip()
+                ]
+                if recent_user_messages:
+                    # Берем последнее сообщение как основной запрос
+                    original_query = recent_user_messages[-1]
+                    # Объединяем последние 2-3 сообщения для более полной проверки гендеров
+                    # Это помогает, когда пользователь сначала говорит "костюм", а потом уточняет "мужской"
+                    if len(recent_user_messages) >= 2:
+                        original_query_combined = " ".join(recent_user_messages[-2:])
+                    else:
+                        original_query_combined = original_query
+            
+            # Если в истории нет сообщений, но есть pending_new_search_message - используем его
+            if not original_query and context.pending_new_search_message:
+                original_query = context.pending_new_search_message
+                original_query_combined = original_query
+                logger.debug(
+                    f"Using pending_new_search_message as original_query: '{original_query}'",
+                    session_id=session_id
+                )
+            
+            # Сохраняем для использования в циклах (используем объединенный запрос для лучшей проверки гендеров)
+            self._last_original_query = original_query_combined or original_query
+            
+            logger.debug(
+                f"Original query for gender check: '{original_query}', combined: '{original_query_combined}'",
+                session_id=session_id
+            )
+            
             # Извлекаем поля для проверки
             extracted_name = context.extracted_fields.get("name", "").strip()
             extracted_category = context.extracted_fields.get("category", "").strip()
+            
+            # Сохраняем extracted_fields для использования в проверке гендеров
+            # Это нужно, потому что гендер может быть сохранен в разных полях (features, style, purpose)
+            self._last_extracted_fields = context.extracted_fields.copy()
             
             # ПРИОРИТЕТ ПОИСКА: если указан name - сначала ищем по name, затем по category
             # Это гарантирует, что мы найдем товары с точным совпадением name, даже если category не совпадает
@@ -1533,7 +1703,8 @@ class DialogExtractionService:
                     for result in name_results[:5]:  # Проверяем первые 5 результатов
                         payload = result.get("payload", {})
                         product_name = payload.get("product_name", "")
-                        if self._check_name_match(extracted_name, product_name, require_exact=False):
+                        # Используем сохраненный original_query (получен в начале perform_search)
+                        if self._check_name_match(extracted_name, product_name, require_exact=False, original_query=self._last_original_query):
                             name_found = True
                             break
                     
@@ -1837,9 +2008,10 @@ class DialogExtractionService:
                                 product_name = row.get("name") or payload.get("product_name", "")
                                 extracted_name = context.extracted_fields.get("name", "")
                                 
+                                # Используем сохраненный original_query (получен в начале perform_search)
                                 # Если name указан, проверяем его строже (требуем частичного совпадения)
                                 # Если name не указан, пропускаем проверку
-                                name_match = self._check_name_match(extracted_name, product_name, require_exact=False)
+                                name_match = self._check_name_match(extracted_name, product_name, require_exact=False, original_query=self._last_original_query)
                                 
                                 logger.debug(
                                     f"Name match check for product {product_id}",
@@ -1959,7 +2131,7 @@ class DialogExtractionService:
                                 product_name_fallback = payload.get("product_name", "")
                                 extracted_name_fallback = context.extracted_fields.get("name", "")
                                 
-                                name_match_fallback = self._check_name_match(extracted_name_fallback, product_name_fallback, require_exact=False) if extracted_name_fallback else True
+                                name_match_fallback = self._check_name_match(extracted_name_fallback, product_name_fallback, require_exact=False, original_query=self._last_original_query) if extracted_name_fallback else True
                                 
                                 # Проверка соответствия категории товара извлеченной категории (для fallback тоже)
                                 product_category_fallback = payload.get("category_name", "")
@@ -2122,7 +2294,7 @@ class DialogExtractionService:
                         product_name_exc = payload.get("product_name", "")
                         extracted_name_exc = context.extracted_fields.get("name", "")
                         
-                        name_match_exc = self._check_name_match(extracted_name_exc, product_name_exc, require_exact=False) if extracted_name_exc else True
+                        name_match_exc = self._check_name_match(extracted_name_exc, product_name_exc, require_exact=False, original_query=self._last_original_query) if extracted_name_exc else True
                         
                         price_value = payload.get("price")
                         if price_value is None:
@@ -2218,7 +2390,7 @@ class DialogExtractionService:
                     product_name_no_mysql = payload.get("product_name", "")
                     extracted_name_no_mysql = context.extracted_fields.get("name", "")
                     
-                    name_match_no_mysql = self._check_name_match(extracted_name_no_mysql, product_name_no_mysql, require_exact=False) if extracted_name_no_mysql else True
+                    name_match_no_mysql = self._check_name_match(extracted_name_no_mysql, product_name_no_mysql, require_exact=False, original_query=self._last_original_query) if extracted_name_no_mysql else True
                     
                     price_value = payload.get("price")
                     if price_value is None:
@@ -2315,21 +2487,12 @@ class DialogExtractionService:
                     
                     # Формируем предупреждение о том, какие характеристики не найдены
                     filtered_fields = []
-                    for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']:
+                    for field in self.FILTERABLE_FIELDS:
                         if context.extracted_fields.get(field, '').strip():
                             filtered_fields.append(field)
                     
                     if filtered_fields:
-                        field_names = {
-                            'material': 'материал',
-                            'color': 'цвет',
-                            'size': 'размер',
-                            'purpose': 'назначение',
-                            'style': 'стиль',
-                            'design_details': 'детали дизайна',
-                            'features': 'особые свойства'
-                        }
-                        field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                        field_names_ru = [self.FIELD_NAMES_RU.get(f, f) for f in filtered_fields]
                         warning_message = (
                             f"Товары с такими характеристиками ({', '.join(field_names_ru)}) не найдены. "
                             f"Но мы можем предложить вам следующие товары:"
@@ -2392,21 +2555,12 @@ class DialogExtractionService:
                     
                     # Формируем предупреждение о том, какие характеристики не найдены
                     filtered_fields = []
-                    for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']:
+                    for field in self.FILTERABLE_FIELDS:
                         if context.extracted_fields.get(field, '').strip():
                             filtered_fields.append(field)
                     
                     if filtered_fields:
-                        field_names = {
-                            'material': 'материал',
-                            'color': 'цвет',
-                            'size': 'размер',
-                            'purpose': 'назначение',
-                            'style': 'стиль',
-                            'design_details': 'детали дизайна',
-                            'features': 'особые свойства'
-                        }
-                        field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                        field_names_ru = [self.FIELD_NAMES_RU.get(f, f) for f in filtered_fields]
                         warning_message = (
                             f"Точного совпадения по запросу '{extracted_name}' не найдено. "
                             f"Товары с такими характеристиками ({', '.join(field_names_ru)}) не найдены. "
@@ -2503,21 +2657,12 @@ class DialogExtractionService:
                     
                     # Формируем предупреждение о том, какие характеристики не найдены
                     filtered_fields = []
-                    for field in ['material', 'color', 'size', 'purpose', 'style', 'design_details', 'features']:
+                    for field in self.FILTERABLE_FIELDS:
                         if context.extracted_fields.get(field, '').strip():
                             filtered_fields.append(field)
                     
                     if filtered_fields:
-                        field_names = {
-                            'material': 'материал',
-                            'color': 'цвет',
-                            'size': 'размер',
-                            'purpose': 'назначение',
-                            'style': 'стиль',
-                            'design_details': 'детали дизайна',
-                            'features': 'особые свойства'
-                        }
-                        field_names_ru = [field_names.get(f, f) for f in filtered_fields]
+                        field_names_ru = [self.FIELD_NAMES_RU.get(f, f) for f in filtered_fields]
                         logger.info(
                             f"No category alternatives after field filtering, using unfiltered results",
                             session_id=session_id,

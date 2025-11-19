@@ -1,8 +1,20 @@
-# 🔍 Алгоритм векторного поиска (Vector Search)
+# ⚠️ УСТАРЕВШИЙ ДОКУМЕНТ
+
+> **Этот документ описывает устаревшую реализацию векторного поиска.**
+> 
+> **Актуальная документация:** См. [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) для описания работы правого виджета в режиме Dialog Extraction.
+> 
+> **Примечание:** В текущей реализации для сессий с суффиксом `_vector` используется `search_mode = "dialog_extraction"`, а не `"vector"`. Обработка происходит через `dialog_extraction_service`, а не через `vector_product_service`, как описано в этом документе.
+
+---
+
+# 🔍 Алгоритм векторного поиска (Vector Search) [УСТАРЕЛО]
 
 ## 📋 Общая схема
 
-Векторный поиск используется в правом чате на странице A/B тестирования ([`frontend/public/ab-test-demo.html`](../frontend/public/ab-test-demo.html)) для сессий с суффиксом `_vector` в `session_id`.
+> **⚠️ УСТАРЕВШАЯ ИНФОРМАЦИЯ:** Этот раздел описывает старую реализацию, которая больше не используется для сессий с суффиксом `_vector`.
+
+Векторный поиск использовался в правом чате на странице A/B тестирования ([`frontend/public/ab-test-demo.html`](../frontend/public/ab-test-demo.html)) для сессий с суффиксом `_vector` в `session_id`.
 
 **Основные возможности:**
 - Гибридный поиск (векторный + BM25)
@@ -19,15 +31,15 @@
 
 **Файл:** [`backend/app/api/websocket.py`](../backend/app/api/websocket.py) (строки 34-64)
 
-**Процесс:**
+**Процесс (УСТАРЕЛО):**
 1. Получение WebSocket соединения и `session_id`
 2. Определение режима поиска по суффиксу `session_id`:
-   - `*_vector` → `search_mode = "vector"`
+   - `*_vector` → `search_mode = "vector"` ⚠️ **УСТАРЕЛО:** Теперь используется `"dialog_extraction"`
    - `*_mysql` → `search_mode = "mysql"`
 3. Вызов `_run_ai_task()` для обработки сообщения
 4. Передача `search_mode` в `generate_and_persist_ai()`
 
-**Ключевой момент:** Режим поиска определяется по суффиксу `session_id` в момент установления WebSocket соединения.
+**⚠️ ВАЖНО:** В текущей реализации для `*_vector` сессий используется `search_mode = "dialog_extraction"`, и обработка происходит через `dialog_extraction_service.process_message()`, а не через `generate_and_persist_ai()`. См. [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) для актуальной информации.
 
 ---
 
