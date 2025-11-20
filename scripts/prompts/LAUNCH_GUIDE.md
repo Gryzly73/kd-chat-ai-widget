@@ -1,6 +1,11 @@
 # Руководство по запуску test_dialog_extraction.py
 
+> **📚 Индекс документации:** См. [INDEX.md](./INDEX.md) для полной навигации по всей документации.
+
 Скрипт для тестирования диалогового извлечения характеристик товаров из запросов пользователя.
+
+> **Краткое описание:** См. [README.md](./README.md) для общего обзора.  
+> **Тестирование:** См. [TESTING_GUIDE.md](./TESTING_GUIDE.md) для подробного руководства по тестированию.
 
 ## Предварительные требования
 
@@ -16,7 +21,7 @@
 Запускается без аргументов. Позволяет вводить запросы вручную в консоли.
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py
+python scripts/prompts/extraction/test_dialog_extraction.py
 ```
 
 **Команды в интерактивном режиме:**
@@ -30,13 +35,13 @@ python scripts/prompts/test_dialog_extraction.py
 Тестирование одного запроса из командной строки.
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py --query "покажи красивые подарочные бокалы"
+python scripts/prompts/extraction/test_dialog_extraction.py --query "покажи красивые подарочные бокалы"
 ```
 
 или короткая форма:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -q "нужна пижама"
+python scripts/prompts/extraction/test_dialog_extraction.py -q "нужна пижама"
 ```
 
 ### 3. Пакетный режим (без сохранения контекста)
@@ -44,13 +49,13 @@ python scripts/prompts/test_dialog_extraction.py -q "нужна пижама"
 Запуск списка запросов из файла. Каждый запрос обрабатывается независимо (контекст очищается между запросами).
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py --file scripts/prompts/example_test_questions.json
+python scripts/prompts/extraction/test_dialog_extraction.py --file scripts/prompts/scenarios/example_test_questions.json
 ```
 
 или короткая форма:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json
 ```
 
 **Формат входного файла:** JSON-массив строк (вопросов)
@@ -67,7 +72,7 @@ python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test
 Запуск списка запросов с сохранением контекста между ними (эмуляция одного диалога).
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py --file scripts/prompts/example_test_questions.json --keep-context
+python scripts/prompts/extraction/test_dialog_extraction.py --file scripts/prompts/scenarios/example_test_questions.json --keep-context
 ```
 
 ### 5. Пакетный режим с сохранением результатов
@@ -75,20 +80,20 @@ python scripts/prompts/test_dialog_extraction.py --file scripts/prompts/example_
 Запуск списка запросов с сохранением результатов в JSON-файл.
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py --file scripts/prompts/example_test_questions.json --output results/dialog_test_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py --file scripts/prompts/scenarios/example_test_questions.json --output results/dialog_test_report.json
 ```
 
 или короткая форма:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json -o results/test_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json -o results/test_report.json
 ```
 
 **Комбинация всех опций:**
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py \
-  --file scripts/prompts/example_test_questions.json \
+python scripts/prompts/extraction/test_dialog_extraction.py \
+  --file scripts/prompts/scenarios/example_test_questions.json \
   --keep-context \
   --output results/dialog_report.json
 ```
@@ -128,25 +133,25 @@ python scripts/prompts/test_dialog_extraction.py \
 ### Пример 1: Быстрое тестирование одного запроса
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -q "что-то красивое"
+python scripts/prompts/extraction/test_dialog_extraction.py -q "что-то красивое"
 ```
 
 ### Пример 2: Пакетное тестирование с примером файла
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json -o results/batch_test.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json -o results/batch_test.json
 ```
 
 ### Пример 3: Эмуляция полного диалога
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json --keep-context -o results/dialog_test.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json --keep-context -o results/dialog_test.json
 ```
 
 ### Пример 4: Интерактивное тестирование
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py
+python scripts/prompts/extraction/test_dialog_extraction.py
 ```
 
 Затем вводите запросы:
@@ -173,7 +178,7 @@ python scripts/prompts/test_dialog_extraction.py
 Затем запустите:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f my_tests.json -o results/my_tests_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f my_tests.json -o results/my_tests_report.json
 ```
 
 ## Примечания

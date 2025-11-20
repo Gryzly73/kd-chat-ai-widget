@@ -1,4 +1,6 @@
-на м# Тестирование диалогового извлечения с классификацией
+# Тестирование диалогового извлечения с классификацией
+
+> **📚 Индекс документации:** См. [INDEX.md](./INDEX.md) для полной навигации по всей документации.
 
 Этот набор скриптов позволяет тестировать:
 1. **Классификацию запросов пользователя** - определение намерения (поиск товаров, навигация, список разделов, текстовый ответ)
@@ -31,7 +33,7 @@
 Запустите скрипт без параметров:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py
+python scripts/prompts/extraction/test_dialog_extraction.py
 ```
 
 В интерактивном режиме доступны команды:
@@ -45,7 +47,7 @@ python scripts/prompts/test_dialog_extraction.py
 Тестирование одного запроса:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py --query "хочу подарок для свадьбы"
+python scripts/prompts/extraction/test_dialog_extraction.py --query "хочу подарок для свадьбы"
 ```
 
 ## Режимы работы
@@ -305,31 +307,31 @@ python scripts/prompts/test_dialog_extraction.py --query "хочу подаро�
 
 #### Интерактивное тестирование:
 1. Откройте `test_scenarios.md` для описания сценариев
-2. Запустите скрипт: `python scripts/prompts/test_dialog_extraction.py`
+2. Запустите скрипт: `python scripts/prompts/extraction/test_dialog_extraction.py`
 3. Введите сообщения из диалога последовательно
 4. Сравните фактическое поведение с ожидаемым
 
 #### Пакетное тестирование:
 ```bash
 # Все сценарии из test_scenarios.json
-python scripts/prompts/batch_test_scenarios.py
+python scripts/prompts/extraction/batch_test_scenarios.py
 
 # Сценарии из другого файла (например, расширенные сценарии)
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json
 
 # Конкретная категория
-python scripts/prompts/batch_test_scenarios.py --category "Уточнения"
+python scripts/prompts/extraction/batch_test_scenarios.py --category "Уточнения"
 
 # Конкретный сценарий
-python scripts/prompts/batch_test_scenarios.py --scenario "1.1"
+python scripts/prompts/extraction/batch_test_scenarios.py --scenario "1.1"
 # Или из расширенного файла:
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --scenario "A1"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --scenario "A1"
 
 # С сохранением отчета
-python scripts/prompts/batch_test_scenarios.py --output test_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --output test_report.json
 
 # Комбинированное использование
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --category "Сложные" --output advanced_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --category "Сложные" --output advanced_report.json
 ```
 
 Скрипт автоматически:

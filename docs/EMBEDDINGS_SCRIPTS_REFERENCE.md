@@ -6,7 +6,10 @@
 
 **Связанные документы:**
 - [EMBEDDINGS_GENERATION_GUIDE.md](./EMBEDDINGS_GENERATION_GUIDE.md) - подробное руководство по генерации эмбеддингов
+- [script_launch_order.md](./script_launch_order.md) - порядок запуска скриптов для первоначальной настройки
 - [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - алгоритм работы правого виджета
+
+> **Практические инструкции:** См. [README.md](../scripts/yandexgpt/info/README.md) для кратких команд запуска всех скриптов YandexGPT.
 
 ---
 

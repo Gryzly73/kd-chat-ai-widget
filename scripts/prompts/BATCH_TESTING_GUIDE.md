@@ -1,5 +1,9 @@
 # Руководство по пакетному тестированию
 
+> **📚 Индекс документации:** См. [INDEX.md](./INDEX.md) для полной навигации по всей документации.
+
+> **Общее тестирование:** См. [TESTING_GUIDE.md](./TESTING_GUIDE.md) для полного руководства по тестированию, включая интерактивное и пакетное.
+
 ## Типы тестовых файлов
 
 В проекте есть два типа файлов для пакетного тестирования:
@@ -79,64 +83,64 @@
 
 #### Все сценарии из файла по умолчанию:
 ```bash
-python scripts/prompts/batch_test_scenarios.py
+python scripts/prompts/extraction/batch_test_scenarios.py
 ```
-Запускает все сценарии из `test_scenarios.json`
+Запускает все сценарии из `scenarios/test_scenarios.json`
 
 #### Выбрать файл со сценариями:
 ```bash
 # Базовые сценарии
-python scripts/prompts/batch_test_scenarios.py --file test_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_scenarios.json
 
 # Сложные/неоднозначные сценарии
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json
 
 # Тесты отрицаний
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json
 ```
 
 #### Фильтрация по категории:
 ```bash
 # Только сценарии категории "Отрицания"
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json --category "Отрицания"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json --category "Отрицания"
 
 # Только "Сложные расплывчатые запросы"
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --category "Сложные"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --category "Сложные"
 ```
 
 #### Конкретный сценарий:
 ```bash
 # Запустить только сценарий N1
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json --scenario N1
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json --scenario N1
 
 # Запустить сценарий 1.1
-python scripts/prompts/batch_test_scenarios.py --scenario "1.1"
+python scripts/prompts/extraction/batch_test_scenarios.py --scenario "1.1"
 ```
 
 #### Сохранение отчета:
 ```bash
 # Сохранить отчет в JSON
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json --output results/negations_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json --output results/negations_report.json
 
 # С выводом в консоль (по умолчанию)
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json
 ```
 
 ### Вариант 2: Простые списки запросов (`test_dialog_extraction.py --file`)
 
 #### Без сохранения контекста (каждый запрос независимо):
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json
 ```
 
 #### С сохранением контекста между запросами:
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/mixed_test_queries.json --keep-context
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/mixed_test_queries.json --keep-context
 ```
 
 #### С сохранением результатов:
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/mixed_test_queries.json --keep-context -o results/mixed_test_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/mixed_test_queries.json --keep-context -o results/mixed_test_report.json
 ```
 
 ## Описание файлов со сценариями
@@ -248,27 +252,27 @@ python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/mixed_test_q
 ### 1. Быстрая проверка после изменений:
 ```bash
 # Простой тест отрицаний
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/test_negations.json --keep-context
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/test_negations.json --keep-context
 ```
 
 ### 2. Полное тестирование базовых сценариев:
 ```bash
-python scripts/prompts/batch_test_scenarios.py --file test_scenarios.json --output results/base_test_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_scenarios.json --output results/base_test_report.json
 ```
 
 ### 3. Тестирование отрицаний:
 ```bash
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json --output results/negations_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json --output results/negations_report.json
 ```
 
 ### 4. Тестирование сложных сценариев:
 ```bash
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --output results/advanced_test_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --output results/advanced_test_report.json
 ```
 
 ### 5. Комплексное тестирование смешанных запросов:
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/mixed_test_queries.json --keep-context -o results/mixed_test_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/mixed_test_queries.json --keep-context -o results/mixed_test_report.json
 ```
 
 ## Анализ результатов
@@ -307,22 +311,22 @@ python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/mixed_test_q
 
 ### Показать только проваленные тесты:
 ```bash
-python scripts/prompts/batch_test_scenarios.py --file test_scenarios.json | grep "❌ FAILED"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_scenarios.json | grep "❌ FAILED"
 ```
 
 ### Запустить тесты определенной категории:
 ```bash
-python scripts/prompts/batch_test_scenarios.py --file test_negations_scenarios.json --category "Отрицания"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_negations_scenarios.json --category "Отрицания"
 ```
 
 ### Быстрый тест одного сценария:
 ```bash
-python scripts/prompts/batch_test_scenarios.py --file test_scenarios.json --scenario "1.1"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/test_scenarios.json --scenario "1.1"
 ```
 
 ### Тестирование с сохранением контекста:
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/test_kitchen_decor_simple.json --keep-context -o results/kitchen_test.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/test_kitchen_decor_simple.json --keep-context -o results/kitchen_test.json
 ```
 
 ## Частые проблемы

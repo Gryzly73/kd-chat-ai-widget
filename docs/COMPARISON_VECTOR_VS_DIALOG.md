@@ -205,6 +205,6 @@ DialogContext.update() - обновление контекста с накопл
 - **Гибридный поиск:** [`scripts/yandexgpt/search/search_products_full_characteristics_hybrid.py`](../scripts/yandexgpt/search/search_products_full_characteristics_hybrid.py)
 - **Промпт извлечения:** [`scripts/prompts/prompts/dialog_extraction_prompt.txt`](../scripts/prompts/prompts/dialog_extraction_prompt.txt)
 - **Генерация эмбеддингов:** [`docs/EMBEDDINGS_GENERATION_GUIDE.md`](./EMBEDDINGS_GENERATION_GUIDE.md)
-- **Тестовый скрипт:** [`docs/DIALOG_EXTRACTION_ALGORITHM.md`](./DIALOG_EXTRACTION_ALGORITHM.md) - описание тестового скрипта для разработки и тестирования
+- **Production реализация:** [`docs/RIGHT_WIDGET_ALGORITHM.md`](./RIGHT_WIDGET_ALGORITHM.md) - полное описание алгоритма работы правого виджета
 - **Классификация намерений:** [`docs/DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md`](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - детали этапа классификации намерений
 

@@ -62,13 +62,13 @@
 
 ```bash
 # Все сложные сценарии
-python scripts/prompts/batch_test_scenarios.py --file complex_test_scenarios.json --output results/complex_test_report.json --log results/complex_test_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/complex_test_scenarios.json --output results/complex_test_report.json --log results/complex_test_output.log
 
 # Конкретная категория
-python scripts/prompts/batch_test_scenarios.py --file complex_test_scenarios.json --category "Комбинированные отрицания" --output results/complex_report.json --log results/complex_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/complex_test_scenarios.json --category "Комбинированные отрицания" --output results/complex_report.json --log results/complex_output.log
 
 # Конкретный сценарий
-python scripts/prompts/batch_test_scenarios.py --file complex_test_scenarios.json --scenario "C1" --output results/complex_report.json --log results/complex_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/complex_test_scenarios.json --scenario "C1" --output results/complex_report.json --log results/complex_output.log
 ```
 
 ## Особенности сценариев

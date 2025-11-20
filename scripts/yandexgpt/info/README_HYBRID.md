@@ -14,40 +14,65 @@
 ✅ **Гибкие веса** - настройка приоритета методов
 ✅ **Высокое качество** - объединение сильных сторон обоих методов
 
-## 🚀 Быстрый старт
+## 🚀 Быстрый старт (3 шага)
 
-### 1. Создать FULLTEXT индексы (один раз)
+### Шаг 1: Создать FULLTEXT индексы (один раз)
 
 ```bash
 # Из корня проекта
-python -m scripts.yandexgpt.setup_fulltext_index
+python -m scripts.yandexgpt.database.setup_fulltext_index
 
 # С тестированием
-python -m scripts.yandexgpt.setup_fulltext_index --test
+python -m scripts.yandexgpt.database.setup_fulltext_index --test
 
 # Пересоздать индекс
-python -m scripts.yandexgpt.setup_fulltext_index --force
+python -m scripts.yandexgpt.database.setup_fulltext_index --force
 ```
 
-### 2. Перегенерировать эмбеддинги с новыми полями
+### Шаг 2: Извлечь характеристики и сгенерировать эмбеддинги
 
 ```bash
-# Сначала перегенерируйте эмбеддинги (они будут включать short и text)
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 100
+# Извлечь характеристики товаров (один раз)
+python -m scripts.yandexgpt.extraction.extract_product_characteristics
+
+# Тестовый запуск генерации базовой коллекции (100 товаров)
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 100
+
+# Генерация коллекции с полными характеристиками
+python -m scripts.yandexgpt.embeddings.generate_embeddings_full_characteristics --limit 100
 ```
 
-### 3. Использовать гибридный поиск
+### Шаг 3: Использовать гибридный поиск
 
 ```bash
 # Простой поиск
-python -m scripts.yandexgpt.search_products_hybrid "салатник"
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "салатник"
 
 # С кастомными весами
-python -m scripts.yandexgpt.search_products_hybrid "салатник" --vector-weight 0.8 --bm25-weight 0.2
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "посуда" --vector-weight 0.8 --bm25-weight 0.2
 
 # Пакетный режим
-python -m scripts.yandexgpt.search_products_hybrid --batch
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --batch
 ```
+
+> **Примечание:** Актуальный production скрипт - `search/search_products_full_characteristics_hybrid.py`. Старый скрипт `search_products_hybrid.py` находится в архиве.
+
+### 🎯 Когда использовать гибридный поиск?
+
+| Тип запроса | Лучший метод |
+|-------------|--------------|
+| Нечеткий ("носки", "посуда") | ✅ Гибридный |
+| Опечатка ("плеттт") | ✅ Гибридный |
+| Точный ("Салатник большой Ботаника") | ✅ Гибридный или BM25 |
+| Короткий (1-2 слова) | ✅ Гибридный с предобработкой |
+
+### 📊 Что дает гибридный поиск?
+
+- **70% векторный** - семантическое понимание
+- **30% BM25** - точные совпадения слов
+- **Лучшая релевантность** для нечетких запросов
+
+> **Подробнее:** См. раздел "🎛️ Настройка весов" ниже для детальной информации.
 
 ## ⚙️ Как работает гибридный поиск
 
@@ -159,7 +184,7 @@ combined_score = 0.7 * vector_score + 0.3 * bm25_score
 
 ```bash
 # Больше приоритет векторному поиску
-python -m scripts.yandexgpt.search_products_hybrid "что-то для кухни" --vector-weight 0.8 --bm25-weight 0.2
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "что-то для кухни" --vector-weight 0.8 --bm25-weight 0.2
 ```
 
 ### Когда увеличить bm25_weight (BM25 поиск)?
@@ -171,7 +196,7 @@ python -m scripts.yandexgpt.search_products_hybrid "что-то для кухн�
 
 ```bash
 # Больше приоритет точным совпадениям
-python -m scripts.yandexgpt.search_products_hybrid "Салатник большой Ботаника" --vector-weight 0.4 --bm25-weight 0.6
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "Салатник большой Ботаника" --vector-weight 0.4 --bm25-weight 0.6
 ```
 
 ## 📝 Структура результатов
@@ -252,17 +277,17 @@ python -m scripts.yandexgpt.setup_fulltext_index --test
 
 ```bash
 # Простой тест
-python -m scripts.yandexgpt.search_products_hybrid "салатник" --limit 5
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "салатник" --limit 5
 
 # Тест с разными весами
-python -m scripts.yandexgpt.search_products_hybrid "посуда" --vector-weight 0.9 --bm25-weight 0.1
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "посуда" --vector-weight 0.9 --bm25-weight 0.1
 ```
 
 ### Пакетное тестирование
 
 ```bash
 # Использовать файл с запросами
-python -m scripts.yandexgpt.search_products_hybrid --batch --queries-file scripts/sample_queries.json
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --batch --queries-file scripts/yandexgpt/data/sample_queries.json
 ```
 
 ## 📈 Производительность
@@ -293,7 +318,7 @@ python -m scripts.yandexgpt.search_products_hybrid --batch --queries-file script
 
 ```bash
 # Создайте индекс
-python -m scripts.yandexgpt.setup_fulltext_index
+python -m scripts.yandexgpt.database.setup_fulltext_index
 ```
 
 ### Ошибка: "No results from BM25"
@@ -303,19 +328,21 @@ python -m scripts.yandexgpt.setup_fulltext_index
 mysql -u root -p kultura -e "SHOW INDEX FROM catalog WHERE Key_name = 'idx_fulltext'"
 
 # Если нет - создайте
-python -m scripts.yandexgpt.setup_fulltext_index
+python -m scripts.yandexgpt.database.setup_fulltext_index
 ```
 
 ### Ошибка: "Empty payload in results"
 
 ```bash
-# Перегенерируйте эмбеддинги с новыми полями
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 100
+# Перегенерируйте эмбеддинги для коллекций
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 100
+python -m scripts.yandexgpt.embeddings.generate_embeddings_full_characteristics --limit 100
 ```
 
-## 📖 Документация
+## 📖 Дополнительная документация
 
-- **README.md** - Основная документация
-- **README_PREPROCESSING.md** - Поиск с предобработкой
-- **README_HYBRID.md** - Этот файл (гибридный поиск)
+- **[README.md](README.md)** - Основная документация по всем скриптам
+- **[SEARCH_FULL_HYBRID_GUIDE.md](SEARCH_FULL_HYBRID_GUIDE.md)** - Подробное руководство по актуальному скрипту поиска
+- **[GENERATE_COLLECTIONS_GUIDE.md](GENERATE_COLLECTIONS_GUIDE.md)** - Генерация коллекций эмбеддингов
+- **[EXTRACT_CHARACTERISTICS_GUIDE.md](EXTRACT_CHARACTERISTICS_GUIDE.md)** - Извлечение характеристик товаров
 

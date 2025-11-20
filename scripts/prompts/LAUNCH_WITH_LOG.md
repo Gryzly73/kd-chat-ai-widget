@@ -4,7 +4,7 @@
 
 ```powershell
 # Сохраняет лог в UTF-8 автоматически (без эмодзи)
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --output results/advanced_test_report.json --log results/test_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --output results/advanced_test_report.json --log results/test_output.log
 ```
 
 ## Вариант 2: PowerShell с перенаправлением
@@ -12,10 +12,10 @@ python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.js
 ```powershell
 # Весь вывод (включая ошибки) в файл, без вывода на экран
 $env:PYTHONIOENCODING="utf-8"
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --output results/advanced_test_report.json *> results/test_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --output results/advanced_test_report.json *> results/test_output.log
 
 # Весь вывод в файл И на экран одновременно
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --output results/advanced_test_report.json 2>&1 | Tee-Object -FilePath results/test_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --output results/advanced_test_report.json 2>&1 | Tee-Object -FilePath results/test_output.log
 ```
 
 ## Вариант 3: Использование готового скрипта
@@ -31,14 +31,14 @@ scripts\prompts\run_test_with_log.bat
 ## Вариант 4: Через командную строку (CMD)
 
 ```cmd
-python scripts\prompts\batch_test_scenarios.py --file advanced_test_scenarios.json --output results\advanced_test_report.json > results\test_output.log 2>&1
+python scripts\prompts\extraction\batch_test_scenarios.py --file scenarios\advanced_test_scenarios.json --output results\advanced_test_report.json > results\test_output.log 2>&1
 ```
 
 ## Вариант 5: С указанием UTF-8 кодировки (старый способ)
 
 ```powershell
 $env:PYTHONIOENCODING="utf-8"
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --output results/advanced_test_report.json *> results/test_output.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --output results/advanced_test_report.json *> results/test_output.log
 ```
 
 ## Результаты

@@ -5,9 +5,11 @@
 Этот документ описывает скрипты генерации эмбеддингов для векторного поиска в правом виджете. Эмбеддинги используются для семантического поиска товаров в Qdrant.
 
 **Связанные документы:**
-- [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - общий алгоритм работы правого виджета
-- [VECTOR_SEARCH_ALGORITHM.md](./VECTOR_SEARCH_ALGORITHM.md) - детали векторного поиска
+- [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - общий алгоритм работы правого виджета (актуальная реализация)
 - [EMBEDDINGS_SCRIPTS_REFERENCE.md](./EMBEDDINGS_SCRIPTS_REFERENCE.md) - краткий справочник всех скриптов генерации эмбеддингов
+- [script_launch_order.md](./script_launch_order.md) - порядок запуска скриптов для первоначальной настройки
+
+> **Практические инструкции:** См. [GENERATE_COLLECTIONS_GUIDE.md](../scripts/yandexgpt/info/GENERATE_COLLECTIONS_GUIDE.md) для пошаговых команд запуска скриптов генерации коллекций.
 
 ---
 

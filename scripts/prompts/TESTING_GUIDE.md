@@ -1,6 +1,11 @@
 # Руководство по тестированию test_dialog_extraction.py
 
+> **📚 Индекс документации:** См. [INDEX.md](./INDEX.md) для полной навигации по всей документации.
+
 Подробное руководство по тестированию функциональности диалогового извлечения характеристик товаров.
+
+> **Запуск скриптов:** См. [LAUNCH_GUIDE.md](./LAUNCH_GUIDE.md) для инструкций по запуску.  
+> **Пакетное тестирование:** См. [BATCH_TESTING_GUIDE.md](./BATCH_TESTING_GUIDE.md) для детального руководства по пакетному тестированию.
 
 ## Предварительная подготовка
 
@@ -27,7 +32,7 @@
 Запустите скрипт без аргументов:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py
+python scripts/prompts/extraction/test_dialog_extraction.py
 ```
 
 **Что можно тестировать:**
@@ -73,7 +78,7 @@ python scripts/prompts/test_dialog_extraction.py
 ### 2. Одиночный запрос (для быстрой проверки)
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -q "нужна пижама"
+python scripts/prompts/extraction/test_dialog_extraction.py -q "нужна пижама"
 ```
 
 **Полезно для:**
@@ -88,7 +93,7 @@ python scripts/prompts/test_dialog_extraction.py -q "нужна пижама"
 Тестирует каждый запрос независимо:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json
 ```
 
 **Что проверяет:**
@@ -110,7 +115,7 @@ python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test
 Тестирует последовательность запросов как один диалог:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/batch_test_scenarios.json --keep-context
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/batch_test_dialog.json --keep-context
 ```
 
 **Что проверяет:**
@@ -119,14 +124,14 @@ python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/batch_test_s
 - Уточнения и изменения характеристик
 - Подтверждения и запуск поиска
 
-**Рекомендуемый файл:** `scripts/prompts/batch_test_scenarios.json`
+**Рекомендуемый файл:** `scripts/prompts/scenarios/batch_test_dialog.json`
 
 ### 3. Пакетный тест с сохранением результатов
 
 Сохраняет результаты в JSON для анализа:
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/batch_test_scenarios.json --keep-context -o results/dialog_test_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/batch_test_dialog.json --keep-context -o results/dialog_test_report.json
 ```
 
 **Что получаете:**
@@ -153,7 +158,7 @@ python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/batch_test_s
 **Рекомендуется для:** Полного тестирования всех типов интентов и их обработки.
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/mixed_test_queries.json --keep-context -o results/mixed_test_report.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/mixed_test_queries.json --keep-context -o results/mixed_test_report.json
 ```
 
 ## Тестовые сценарии
@@ -331,7 +336,7 @@ cat results/dialog_test_report.json
 
 Для первого знакомства с функциональностью используйте интерактивный режим:
 ```bash
-python scripts/prompts/test_dialog_extraction.py
+python scripts/prompts/extraction/test_dialog_extraction.py
 ```
 
 ### 2. Протестируйте базовые сценарии
@@ -351,8 +356,8 @@ python scripts/prompts/test_dialog_extraction.py
 ### 4. Запустите полный пакетный тест
 
 ```bash
-python scripts/prompts/test_dialog_extraction.py \
-  -f scripts/prompts/batch_test_scenarios.json \
+python scripts/prompts/extraction/test_dialog_extraction.py \
+  -f scripts/prompts/scenarios/batch_test_dialog.json \
   --keep-context \
   -o results/full_test_report.json
 ```
@@ -391,26 +396,26 @@ python scripts/prompts/test_dialog_extraction.py \
 
 ```bash
 # Интерактивный режим
-python scripts/prompts/test_dialog_extraction.py
+python scripts/prompts/extraction/test_dialog_extraction.py
 
 # Быстрый тест одного запроса
-python scripts/prompts/test_dialog_extraction.py -q "нужна пижама"
+python scripts/prompts/extraction/test_dialog_extraction.py -q "нужна пижама"
 
 # Пакетный тест без контекста
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/example_test_questions.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/example_test_questions.json
 
 # Пакетный тест с контекстом
-python scripts/prompts/test_dialog_extraction.py -f scripts/prompts/batch_test_scenarios.json --keep-context
+python scripts/prompts/extraction/test_dialog_extraction.py -f scripts/prompts/scenarios/batch_test_dialog.json --keep-context
 
 # Полный тест с сохранением результатов
-python scripts/prompts/test_dialog_extraction.py \
-  -f scripts/prompts/batch_test_scenarios.json \
+python scripts/prompts/extraction/test_dialog_extraction.py \
+  -f scripts/prompts/scenarios/batch_test_dialog.json \
   --keep-context \
   -o results/test_$(date +%Y%m%d_%H%M%S).json
 
 # Тест всех типов интентов (поиск, навигация, список разделов, текстовые)
-python scripts/prompts/test_dialog_extraction.py \
-  -f scripts/prompts/mixed_test_queries.json \
+python scripts/prompts/extraction/test_dialog_extraction.py \
+  -f scripts/prompts/scenarios/mixed_test_queries.json \
   --keep-context \
   -o results/mixed_test_report.json
 ```
@@ -430,6 +435,6 @@ python scripts/prompts/test_dialog_extraction.py \
 
 Запустите:
 ```bash
-python scripts/prompts/test_dialog_extraction.py -f ваш_файл.json --keep-context -o results/ваш_отчет.json
+python scripts/prompts/extraction/test_dialog_extraction.py -f ваш_файл.json --keep-context -o results/ваш_отчет.json
 ```
 

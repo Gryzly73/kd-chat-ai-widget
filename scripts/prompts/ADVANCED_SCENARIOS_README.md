@@ -36,16 +36,16 @@
 
 ```bash
 # Все расширенные сценарии
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json
 
 # Конкретная категория
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --category "Сложные"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --category "Сложные"
 
 # Конкретный сценарий
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --scenario "A1"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --scenario "A1"
 
 # С сохранением отчета
-python scripts/prompts/batch_test_scenarios.py --file advanced_test_scenarios.json --output advanced_report.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scenarios/advanced_test_scenarios.json --output advanced_report.json
 ```
 
 ## Особенности сценариев

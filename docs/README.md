@@ -4,6 +4,8 @@
 
 Этот документ содержит структурированный индекс всей документации проекта с указанием статуса, назначения и целевой аудитории каждого документа.
 
+> **Быстрая навигация:** См. [INDEX.md](./INDEX.md) для краткого индекса с перекрестными ссылками между `docs/` и `scripts/yandexgpt/info/`.
+
 **Последнее обновление:** 2025-01-XX
 
 ---
@@ -17,14 +19,10 @@
 
 ### Для запуска и настройки проекта:
 1. [QUICK_START_NO_DOCKER.md](./QUICK_START_NO_DOCKER.md) - быстрый запуск без Docker
-2. [STARTUP_GUIDE_NO_DOCKER.md](./STARTUP_GUIDE_NO_DOCKER.md) - подробная инструкция по запуску без Docker
-3. [CHECK_STATUS.md](./CHECK_STATUS.md) - проверка статуса сервисов
-4. [CHECK_MYSQL_WIDGET_LOGS.md](./CHECK_MYSQL_WIDGET_LOGS.md) - проверка логов MySQL виджета
-5. [BUILD_WIDGET_SIMPLE.md](./BUILD_WIDGET_SIMPLE.md) - сборка виджета
+2. [CHECK_STATUS.md](./CHECK_STATUS.md) - проверка статуса сервисов
 
 ### Для A/B тестирования:
-1. [QUICK_START_AB_TEST.md](./QUICK_START_AB_TEST.md) - быстрый старт A/B тестирования
-2. [AB_TEST_GUIDE.md](./AB_TEST_GUIDE.md) - полное руководство по A/B тестированию
+1. [AB_TEST_GUIDE.md](./AB_TEST_GUIDE.md) - полное руководство по A/B тестированию
 
 ### Для работы с эмбеддингами:
 1. [EMBEDDINGS_GENERATION_GUIDE.md](./EMBEDDINGS_GENERATION_GUIDE.md) - руководство по генерации эмбеддингов
@@ -32,8 +30,7 @@
 3. [script_launch_order.md](./script_launch_order.md) - порядок запуска скриптов
 
 ### Для детального изучения алгоритмов:
-1. [DIALOG_EXTRACTION_ALGORITHM.md](./DIALOG_EXTRACTION_ALGORITHM.md) - алгоритм тестового скрипта
-2. [DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - этап классификации намерений
+1. [DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - этап классификации намерений
 
 ---
 
@@ -67,17 +64,13 @@
 
 | Документ | Назначение | Целевая аудитория | Статус |
 |----------|------------|-------------------|--------|
-| **[QUICK_START_NO_DOCKER.md](./QUICK_START_NO_DOCKER.md)** | Быстрый запуск проекта без Docker в 5 шагов. Краткая инструкция с ссылкой на подробный гайд. | Разработчики, DevOps | ✅ Актуален |
-| **[STARTUP_GUIDE_NO_DOCKER.md](./STARTUP_GUIDE_NO_DOCKER.md)** | Пошаговая инструкция по запуску проекта без Docker. Детальное описание всех сервисов, проверка, troubleshooting. | Разработчики, DevOps | ✅ Актуален |
+| **[QUICK_START_NO_DOCKER.md](./QUICK_START_NO_DOCKER.md)** | Быстрый запуск проекта без Docker в 5 шагов. Краткая инструкция. | Разработчики, DevOps | ✅ Актуален |
 | **[CHECK_STATUS.md](./CHECK_STATUS.md)** | Проверка статуса всех сервисов проекта. Автоматическая и ручная проверка, troubleshooting. | Разработчики, DevOps | ✅ Актуален |
-| **[CHECK_MYSQL_WIDGET_LOGS.md](./CHECK_MYSQL_WIDGET_LOGS.md)** | Проверка логов для левого виджета (MySQL). Команды для просмотра логов, поиск ошибок. | Разработчики, DevOps | ✅ Актуален |
-| **[BUILD_WIDGET_SIMPLE.md](./BUILD_WIDGET_SIMPLE.md)** | Простая инструкция по сборке виджета. Требуется только Node.js, без Python venv. | Разработчики | ✅ Актуален |
 
 #### 🧪 A/B тестирование
 
 | Документ | Назначение | Целевая аудитория | Статус |
 |----------|------------|-------------------|--------|
-| **[QUICK_START_AB_TEST.md](./QUICK_START_AB_TEST.md)** | Быстрый старт A/B тестирования в 5 минут. Краткая инструкция с вариантами Docker и без Docker. | Разработчики, тестировщики | ✅ Актуален |
 | **[AB_TEST_GUIDE.md](./AB_TEST_GUIDE.md)** | Полное руководство по A/B тестированию MySQL vs Vector Search. Детальное описание запуска, использования, метрик, troubleshooting. | Разработчики, тестировщики | ✅ Актуален |
 
 ---
@@ -86,9 +79,6 @@
 
 | Документ | Назначение | Целевая аудитория | Статус |
 |----------|------------|-------------------|--------|
-| **[DIALOG_EXTRACTION_ALGORITHM.md](./DIALOG_EXTRACTION_ALGORITHM.md)** | Описание тестового скрипта `test_dialog_extraction.py` для разработки и тестирования диалогового извлечения. Использует ту же логику, что и production, но работает в терминале. | Разработчики, тестировщики | ✅ Актуален (тестовый скрипт) |
-
-**⚠️ Важно:** Этот документ описывает тестовый скрипт, а не production код. Для production реализации см. [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md).
 
 ---
 
@@ -129,8 +119,7 @@ RIGHT_WIDGET_ALGORITHM.md (основной документ)
 ### Тестовая цепочка:
 
 ```
-DIALOG_EXTRACTION_ALGORITHM.md (тестовый скрипт)
-  ├─→ RIGHT_WIDGET_ALGORITHM.md (production реализация)
+RIGHT_WIDGET_ALGORITHM.md (production реализация)
   └─→ DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md (классификация)
 ```
 
@@ -192,7 +181,7 @@ VECTOR_SEARCH_ALGORITHM.md (устарел)
 
 **Связанные документы:**
 - [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - детали правого виджета
-- [DIALOG_EXTRACTION_ALGORITHM.md](./DIALOG_EXTRACTION_ALGORITHM.md) - тестовый скрипт
+- [DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - классификация намерений
 
 ---
 
@@ -306,36 +295,9 @@ VECTOR_SEARCH_ALGORITHM.md (устарел)
 
 **Связанные документы:**
 - [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - общий алгоритм
-- [DIALOG_EXTRACTION_ALGORITHM.md](./DIALOG_EXTRACTION_ALGORITHM.md) - тестовый скрипт
+- [DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - классификация намерений
 
 ---
-
-### 🧪 Тестовая документация
-
-#### 8. DIALOG_EXTRACTION_ALGORITHM.md
-
-**Описание тестового скрипта** - алгоритм работы скрипта `test_dialog_extraction.py`.
-
-**Содержание:**
-- Цепочка вызовов функций
-- Классификация запросов
-- Контекстный анализ
-- Извлечение характеристик
-- Обновление контекста
-- Генерация вопросов
-- Выполнение поиска
-
-**Когда использовать:**
-- При разработке новых функций диалогового извлечения
-- При тестировании логики извлечения характеристик
-- При отладке проблем с контекстом
-- При изучении алгоритма вне production окружения
-
-**⚠️ Важно:** Это описание тестового скрипта, а не production кода.
-
-**Связанные документы:**
-- [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - production реализация
-- [DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - классификация
 
 ---
 
@@ -400,8 +362,8 @@ VECTOR_SEARCH_ALGORITHM.md (устарел)
 ### Для тестировщиков:
 
 1. [COMPARISON_VECTOR_VS_DIALOG.md](./COMPARISON_VECTOR_VS_DIALOG.md) - понять различия режимов
-2. [DIALOG_EXTRACTION_ALGORITHM.md](./DIALOG_EXTRACTION_ALGORITHM.md) - изучить тестовый скрипт
-3. [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - понять production поведение
+2. [RIGHT_WIDGET_ALGORITHM.md](./RIGHT_WIDGET_ALGORITHM.md) - понять production поведение
+3. [DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](./DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md) - детали классификации
 
 ### Для DevOps:
 

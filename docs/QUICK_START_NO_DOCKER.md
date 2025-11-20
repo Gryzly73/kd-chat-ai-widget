@@ -50,5 +50,5 @@ check_services.bat
 
 1. PostgreSQL → MySQL → Qdrant → Backend → Frontend
 
-**Подробная инструкция:** [`STARTUP_GUIDE_NO_DOCKER.md`](./STARTUP_GUIDE_NO_DOCKER.md)
+**Дополнительная информация:** См. [CHECK_STATUS.md](./CHECK_STATUS.md) для проверки статуса сервисов
 

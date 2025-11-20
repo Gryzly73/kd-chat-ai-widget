@@ -30,10 +30,10 @@
 **Использование:**
 ```bash
 # Все сценарии
-python scripts/prompts/batch_test_scenarios.py --scenario "1.1"
+python scripts/prompts/extraction/batch_test_scenarios.py --scenario "1.1"
 
 # С файлом (по умолчанию)
-python scripts/prompts/batch_test_scenarios.py --scenario "2.1"
+python scripts/prompts/extraction/batch_test_scenarios.py --scenario "2.1"
 ```
 
 ---
@@ -75,10 +75,10 @@ python scripts/prompts/batch_test_scenarios.py --scenario "2.1"
 **Использование:**
 ```bash
 # Конкретный сценарий
-python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_test_scenarios.json --scenario "C1"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scripts/prompts/scenarios/complex_test_scenarios.json --scenario "C1"
 
 # С детальным отчетом
-python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_test_scenarios.json --scenario "C2" --single-output results/c2_report.json --log results/c2.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scripts/prompts/scenarios/complex_test_scenarios.json --scenario "C2" --single-output results/c2_report.json --log results/c2.log
 ```
 
 ---
@@ -115,29 +115,29 @@ python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_te
 
 ```bash
 # Все сценарии
-python scripts/prompts/batch_test_scenarios.py
+python scripts/prompts/extraction/batch_test_scenarios.py
 
 # Конкретный сценарий
-python scripts/prompts/batch_test_scenarios.py --scenario "1.1"
+python scripts/prompts/extraction/batch_test_scenarios.py --scenario "1.1"
 
 # С отчетом
-python scripts/prompts/batch_test_scenarios.py --scenario "2.1" --output results/test_report.json --log results/test.log
+python scripts/prompts/extraction/batch_test_scenarios.py --scenario "2.1" --output results/test_report.json --log results/test.log
 ```
 
 ### Сложные сценарии (complex_test_scenarios.json)
 
 ```bash
 # Все сложные сценарии
-python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_test_scenarios.json
+python scripts/prompts/extraction/batch_test_scenarios.py --file scripts/prompts/scenarios/complex_test_scenarios.json
 
 # Конкретный сценарий
-python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_test_scenarios.json --scenario "C1"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scripts/prompts/scenarios/complex_test_scenarios.json --scenario "C1"
 
 # С детальным отчетом одного сценария
-python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_test_scenarios.json --scenario "C2" --single-output results/c2_report.json --log results/c2.log
+python scripts/prompts/extraction/batch_test_scenarios.py --file scripts/prompts/scenarios/complex_test_scenarios.json --scenario "C2" --single-output results/c2_report.json --log results/c2.log
 
 # Конкретная категория
-python scripts/prompts/batch_test_scenarios.py --file scripts/prompts/complex_test_scenarios.json --category "Множественные изменения"
+python scripts/prompts/extraction/batch_test_scenarios.py --file scripts/prompts/scenarios/complex_test_scenarios.json --category "Множественные изменения"
 ```
 
 ---

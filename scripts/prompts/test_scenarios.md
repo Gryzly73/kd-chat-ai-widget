@@ -491,7 +491,7 @@
 
 ## Инструкция по использованию
 
-1. Запустите скрипт: `python scripts/prompts/test_dialog_extraction.py`
+1. Запустите скрипт: `python scripts/prompts/extraction/test_dialog_extraction.py`
 2. Вводите сообщения диалога последовательно
 3. Сравните фактическое поведение с ожидаемым
 4. Фиксируйте отклонения для доработки

@@ -2,43 +2,47 @@
 
 Скрипты для работы с YandexGPT Embeddings.
 
+> **Подробный справочник:** См. [EMBEDDINGS_SCRIPTS_REFERENCE.md](../../../docs/EMBEDDINGS_SCRIPTS_REFERENCE.md) для детального описания всех скриптов генерации эмбеддингов с параметрами.
+
 ## 📁 Файлы
 
-- **`generate_embeddings_yandex.py`** - Генерация эмбеддингов через YandexGPT
-- **`search_products_yandex.py`** - Поиск товаров по эмбеддингам YandexGPT
-- **`search_products_yandex_with_preprocessing.py`** - Поиск с предобработкой запроса через YandexGPT LLM
-- **`search_products_hybrid.py`** - 🔥 Гибридный поиск: вектор + BM25
-- **`setup_fulltext_index.py`** - Создание FULLTEXT индексов для BM25 поиска
+- **`embeddings/generate_embeddings_*.py`** - Генерация эмбеддингов через YandexGPT (различные варианты)
+- **`search/search_products_full_characteristics_hybrid.py`** - 🔥 Гибридный поиск: вектор + BM25 (production)
+- **`database/setup_fulltext_index.py`** - Создание FULLTEXT индексов для BM25 поиска
+- **`extraction/extract_product_characteristics.py`** - Извлечение характеристик товаров через YandexGPT LLM
+
+> **Примечание:** Старые скрипты (`generate_embeddings_yandex.py`, `search_products_hybrid.py`) находятся в архиве (`arhive/`) и не используются в production.
 
 ---
 
 ## 🏗️ ГЕНЕРАЦИЯ ЭМБЕДДИНГОВ
 
-### generate_embeddings_yandex.py
+### Генерация эмбеддингов
+
+> **Актуальные скрипты:** `embeddings/generate_embeddings_*.py` (различные варианты для разных коллекций)
 
 ### Команды запуска:
 
 ```bash
 # Из корневой директории проекта
 
-# 1. Базовый запуск (генерирует эмбеддинги для всех товаров)
-python -m scripts.yandexgpt.generate_embeddings_yandex
+# 1. Базовая коллекция (name + category)
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 100
 
-# 2. С ограничением количества (для тестирования)
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 10
+# 2. Полные характеристики (name, category, material, color, size, ...)
+python -m scripts.yandexgpt.embeddings.generate_embeddings_full_characteristics --limit 100
 
-# 3. Dry run (анализ без генерации)
-python -m scripts.yandexgpt.generate_embeddings_yandex --dry-run
+# 3. Расширенная коллекция
+python -m scripts.yandexgpt.embeddings.generate_embeddings_extended --limit 100
 
 # 4. С кастомным размером батча
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 50 --batch-size 5
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 50 --batch-size 5
 
-# 5. Без Qdrant (только файлы)
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 20 --no-qdrant
-
-# 6. С кастомным URL Qdrant
-python -m scripts.yandexgpt.generate_embeddings_yandex --qdrant-url http://192.168.1.100:6333
+# 5. С кастомным URL Qdrant
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --qdrant-url http://192.168.1.100:6333
 ```
+
+> **Подробнее:** См. `GENERATE_COLLECTIONS_GUIDE.md` для полного руководства по генерации коллекций.
 
 ### Параметры:
 
@@ -83,7 +87,7 @@ python -m scripts.yandexgpt.search_products_yandex "носок" --limit 5
 # 3. Пакетный поиск
 python -m scripts.yandexgpt.search_products_yandex --batch
 
-# 4. Пакетный поиск (использует scripts/sample_queries.json по умолчанию)
+# 4. Пакетный поиск (использует scripts/yandexgpt/data/sample_queries.json по умолчанию)
 python -m scripts.yandexgpt.search_products_yandex --batch
 
 # 5. Пакетный поиск с выходным файлом
@@ -126,36 +130,41 @@ python -m scripts.yandexgpt.search_products_yandex --stats-only
 
 ## 🔄 Полный цикл работы
 
-### 1. Генерация эмбеддингов
+### 1. Извлечение характеристик товаров
 
 ```bash
-# Генерируем эмбеддинги для 100 товаров (тест)
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 100
+# Извлечь характеристики для всех товаров
+python -m scripts.yandexgpt.extraction.extract_product_characteristics
 
 # Результат: 
-# - Коллекция product_embeddings_yandex в Qdrant
-# - Файлы эмбеддингов в database/
+# - JSON файл в results/extracted_characteristics_*.json
+# - Markdown отчет в results/
 ```
 
-### 2. Поиск товаров
+### 2. Генерация эмбеддингов
+
+```bash
+# Генерируем эмбеддинги для базовой коллекции (100 товаров)
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 100
+
+# Генерируем эмбеддинги для коллекции с полными характеристиками
+python -m scripts.yandexgpt.embeddings.generate_embeddings_full_characteristics --limit 100
+
+# Результат: 
+# - Коллекции в Qdrant (product_embeddings_name_category, product_embeddings_full_characteristics)
+```
+
+### 3. Гибридный поиск товаров
 
 ```bash
 # Одиночный поиск
-python -m scripts.yandexgpt.search_products_yandex "салатник" --limit 5
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "салатник" --limit 5
 
 # Пакетный поиск
-python -m scripts.yandexgpt.search_products_yandex --batch --queries-file scripts/sample_queries.json
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --batch --queries-file scripts/yandexgpt/data/sample_queries.json
 
 # Результат: 
 # - JSON файл в results/
-# - Упрощенный JSON в results/
-```
-
-### 3. Проверка коллекции
-
-```bash
-# Статистика коллекции
-python -m scripts.yandexgpt.search_products_yandex --stats-only
 ```
 
 ---
@@ -207,35 +216,31 @@ pip install requests python-dotenv pymysql sentence-transformers
 
 ### generate_embeddings_yandex.py
 
-#### 1. Полная генерация
+#### 1. Генерация базовой коллекции (name + category)
 ```bash
-python -m scripts.yandexgpt.generate_embeddings_yandex
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category
 # Обрабатывает ВСЕ товары в базе
 ```
 
-#### 2. Тестовая генерация
+#### 2. Генерация коллекции с полными характеристиками
 ```bash
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 10
-# Только 10 товаров для теста
+python -m scripts.yandexgpt.embeddings.generate_embeddings_full_characteristics --limit 100
+# Генерирует эмбеддинги с учетом всех характеристик
 ```
 
-#### 3. Анализ без генерации
+#### 3. Тестовая генерация
 ```bash
-python -m scripts.yandexgpt.generate_embeddings_yandex --dry-run --limit 100
-# Показывает сколько чанков будет создано
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 10
+# Только 10 товаров для теста
 ```
 
 #### 4. С большой батч-размером
 ```bash
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 1000 --batch-size 50
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 1000 --batch-size 50
 # Быстрее обработка для больших объемов
 ```
 
-#### 5. Без Qdrant (только файлы)
-```bash
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 20 --no-qdrant
-# Генерирует только файлы, не загружает в Qdrant
-```
+> **Подробнее:** См. `GENERATE_COLLECTIONS_GUIDE.md` для полного руководства.
 
 ---
 
@@ -295,7 +300,7 @@ YANDEX_GPT_FOLDER_ID=your_folder
 ```bash
 # Запускайте из корневой директории проекта
 cd C:\Users\Asus\Documents\Job\kd-chat-ai-widget
-python -m scripts.yandexgpt.generate_embeddings_yandex
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category
 ```
 
 ---
@@ -312,7 +317,7 @@ python -m scripts.yandexgpt.generate_embeddings_yandex
 📥 Загружено в Qdrant
 ```
 
-### Поиск товаров:
+### Гибридный поиск товаров:
 
 ```
 🔍 Поиск товаров по запросу: 'салатник'
@@ -321,7 +326,9 @@ python -m scripts.yandexgpt.generate_embeddings_yandex
 [PRODUCT] Товар #1
    ID товара: 1124
    Название: Салатник большой Ботаника
-   Схожесть: 0.8520
+   Векторный score: 0.8520
+   BM25 score: 0.7200
+   Combined score: 0.8010
    ...
 ```
 
@@ -373,21 +380,27 @@ python -m scripts.yandexgpt.search_products_yandex_with_preprocessing --batch --
 
 ## 🔥 ГИБРИДНЫЙ ПОИСК
 
-### search_products_hybrid.py
+### search_products_full_characteristics_hybrid.py
 
-Объединяет векторный поиск (YandexGPT Embeddings) + BM25 (MySQL FULLTEXT).
+> **Актуальный production скрипт:** `search/search_products_full_characteristics_hybrid.py`
+
+Объединяет векторный поиск (YandexGPT Embeddings) + BM25 (MySQL FULLTEXT) с извлечением полных характеристик товаров.
 
 ### Быстрый старт:
 
 ```bash
 # 1. Создать FULLTEXT индексы (один раз)
-python -m scripts.yandexgpt.setup_fulltext_index
+python -m scripts.yandexgpt.database.setup_fulltext_index
 
-# 2. Перегенерировать эмбеддинги с полями short и text
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 100
+# 2. Извлечь характеристики товаров (один раз)
+python -m scripts.yandexgpt.extraction.extract_product_characteristics
 
-# 3. Использовать гибридный поиск
-python -m scripts.yandexgpt.search_products_hybrid "салатник"
+# 3. Сгенерировать эмбеддинги для коллекций
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 100
+python -m scripts.yandexgpt.embeddings.generate_embeddings_full_characteristics --limit 100
+
+# 4. Использовать гибридный поиск
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "салатник"
 ```
 
 ### Особенности:
@@ -406,7 +419,7 @@ python -m scripts.yandexgpt.search_products_hybrid "салатник"
 | Точный запрос | ✅ Гибридный или базовый |
 | Короткий запрос (1-2 слова) | ✅ Гибридный + предобработка |
 
-Подробнее: [README_HYBRID.md](README_HYBRID.md) | [QUICK_START_HYBRID.md](QUICK_START_HYBRID.md)
+Подробнее: [README_HYBRID.md](README_HYBRID.md) | [SEARCH_FULL_HYBRID_GUIDE.md](SEARCH_FULL_HYBRID_GUIDE.md)
 
 ---
 
@@ -414,11 +427,12 @@ python -m scripts.yandexgpt.search_products_hybrid "салатник"
 
 Теперь у вас есть полный набор скриптов для работы с YandexGPT:
 
-- ✅ Генерация эмбеддингов
-- ✅ Базовый поиск по эмбеддингам
-- ✅ Поиск с предобработкой запроса
-- ✅ 🔥 Гибридный поиск (вектор + BM25)
-- ✅ Пакетная обработка
+- ✅ Извлечение характеристик товаров через LLM
+- ✅ Генерация эмбеддингов для различных коллекций
+- ✅ 🔥 Гибридный поиск с полными характеристиками (вектор + BM25) - production
+- ✅ Пакетная обработка и тестирование
 
 **Все команды запускаются из корневой директории проекта!**
+
+> **Актуальная документация:** См. `SEARCH_FULL_HYBRID_GUIDE.md` и `GENERATE_COLLECTIONS_GUIDE.md` для подробных инструкций.
 

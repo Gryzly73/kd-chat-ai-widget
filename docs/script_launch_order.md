@@ -1,5 +1,9 @@
 # Порядок запуска скриптов
 
+**Связанные документы:**
+- [EMBEDDINGS_GENERATION_GUIDE.md](./EMBEDDINGS_GENERATION_GUIDE.md) - подробное руководство по генерации эмбеддингов
+- [EMBEDDINGS_SCRIPTS_REFERENCE.md](./EMBEDDINGS_SCRIPTS_REFERENCE.md) - справочник всех скриптов с параметрами
+
 ## Первоначальная настройка (один раз)
 
 ### 1. Извлечение характеристик из базы данных

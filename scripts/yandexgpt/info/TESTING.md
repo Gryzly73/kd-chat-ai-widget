@@ -6,8 +6,8 @@
 
 ```bash
 # Компиляция без ошибок
-python -m py_compile scripts/yandexgpt/generate_embeddings_yandex.py
-python -m py_compile scripts/yandexgpt/search_products_yandex.py
+python -m py_compile scripts/yandexgpt/embeddings/generate_embeddings_name_category.py
+python -m py_compile scripts/yandexgpt/search/search_products_full_characteristics_hybrid.py
 ```
 
 ---
@@ -28,7 +28,7 @@ curl http://localhost:6333/health
 
 ```bash
 # Минимальный тест - 5 товаров
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 5
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 5
 
 # Ожидаемый результат:
 # ✅ Подключение к Qdrant установлено
@@ -45,7 +45,7 @@ python -m scripts.yandexgpt.generate_embeddings_yandex --limit 5
 
 ```bash
 # Смотрим статистику коллекции
-python -m scripts.yandexgpt.search_products_yandex --stats-only
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --stats-only
 
 # Ожидаемый результат:
 # ============================================================
@@ -64,7 +64,7 @@ python -m scripts.yandexgpt.search_products_yandex --stats-only
 
 ```bash
 # Поиск товара
-python -m scripts.yandexgpt.search_products_yandex "салатник" --limit 3
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "салатник" --limit 3
 
 # Ожидаемый результат:
 # 🔍 Поиск товаров по запросу: 'салатник'
@@ -79,10 +79,10 @@ python -m scripts.yandexgpt.search_products_yandex "салатник" --limit 3
 
 ```bash
 # Запуск пакетного поиска
-python -m scripts.yandexgpt.search_products_yandex --batch
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --batch
 
 # Ожидаемый результат:
-# 📦 Пакетный режим YandexGPT: загружаем запросы из ../sample_queries.json
+# 📦 Пакетный режим YandexGPT: загружаем запросы из scripts/yandexgpt/data/sample_queries.json
 # ✅ Загружено 22 запросов
 # 🚀 Начинаем пакетный поиск через YandexGPT для 22 запросов...
 # [1/22] Поиск: 'запрос1'
@@ -95,16 +95,16 @@ python -m scripts.yandexgpt.search_products_yandex --batch
 
 ## 🚨 Возможные проблемы и решения
 
-### Проблема 1: "Файл не найден: ../sample_queries.json"
+### Проблема 1: "Файл не найден: scripts/yandexgpt/data/sample_queries.json"
 
 **Решение:**
 ```bash
 # Убедитесь, что запускаете из корня проекта
 cd C:\Users\Asus\Documents\Job\kd-chat-ai-widget
-python -m scripts.yandexgpt.search_products_yandex --batch
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --batch
 
 # Или укажите полный путь
-python -m scripts.yandexgpt.search_products_yandex --batch --queries-file scripts/sample_queries.json
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid --batch --queries-file scripts/yandexgpt/data/sample_queries.json
 ```
 
 ---
@@ -116,8 +116,8 @@ python -m scripts.yandexgpt.search_products_yandex --batch --queries-file script
 # Запустите Qdrant
 docker run -p 6333:6333 qdrant/qdrant
 
-# Или используйте без Qdrant
-python -m scripts.yandexgpt.generate_embeddings_yandex --limit 10 --no-qdrant
+# Или используйте без Qdrant (если поддерживается скриптом)
+python -m scripts.yandexgpt.embeddings.generate_embeddings_name_category --limit 10
 ```
 
 ---
@@ -142,7 +142,7 @@ YANDEX_GPT_FOLDER_ID=your_folder
 ```bash
 # Путь исправлен автоматически
 # Просто запускайте из корня:
-python -m scripts.yandexgpt.search_products_yandex "тест"
+python -m scripts.yandexgpt.search.search_products_full_characteristics_hybrid "тест"
 ```
 
 ---
