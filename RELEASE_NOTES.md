@@ -128,21 +128,98 @@
 
 ## 📚 Документация
 
-### Быстрый старт
-- [README.md](README.md) - основная информация
-- [docs/QUICK_START_NO_DOCKER.md](docs/QUICK_START_NO_DOCKER.md) - быстрый запуск без Docker
+### 🎯 Индексы и навигация
 
-### Подробные инструкции
-- [docs/STARTUP_GUIDE_NO_DOCKER.md](docs/STARTUP_GUIDE_NO_DOCKER.md) - детальная инструкция
-- [docs/EMBEDDINGS_GENERATION_GUIDE.md](docs/EMBEDDINGS_GENERATION_GUIDE.md) - генерация эмбеддингов
-- [docs/AB_TEST_GUIDE.md](docs/AB_TEST_GUIDE.md) - A/B тестирование
+- **[docs/INDEX.md](docs/INDEX.md)** - Краткий индекс всей документации с перекрестными ссылками
+- **[docs/README.md](docs/README.md)** - Подробный индекс документации проекта с описанием каждого файла
+- **[scripts/yandexgpt/info/INDEX.md](scripts/yandexgpt/info/INDEX.md)** - Индекс документации YandexGPT скриптов
+- **[scripts/prompts/INDEX.md](scripts/prompts/INDEX.md)** - Индекс документации по тестированию диалогового извлечения
 
-### Техническая документация
-- [docs/RIGHT_WIDGET_ALGORITHM.md](docs/RIGHT_WIDGET_ALGORITHM.md) - алгоритм работы
-- [docs/MESSAGE_FLOW.md](docs/MESSAGE_FLOW.md) - поток обработки сообщений
-- [docs/COMPARISON_VECTOR_VS_DIALOG.md](docs/COMPARISON_VECTOR_VS_DIALOG.md) - сравнение режимов
+---
 
-**Полный индекс:** [docs/README.md](docs/README.md)
+### 🚀 Запуск и настройка проекта
+
+#### Основные руководства
+- **[README.md](README.md)** - Основная информация о проекте, быстрый старт, интеграция
+- **[docs/QUICK_START_NO_DOCKER.md](docs/QUICK_START_NO_DOCKER.md)** - Быстрый запуск проекта без Docker в 5 шагов
+- **[docs/CHECK_STATUS.md](docs/CHECK_STATUS.md)** - Проверка статуса всех сервисов проекта (PostgreSQL, MySQL, Qdrant, Backend)
+
+#### Запуск сервисов
+- **[scripts/yandexgpt/info/SERVICES_STARTUP_GUIDE.md](scripts/yandexgpt/info/SERVICES_STARTUP_GUIDE.md)** - Подробное руководство по запуску Qdrant, MySQL и YandexGPT API
+
+---
+
+### 🏗️ Архитектура и алгоритмы
+
+#### Основные документы
+- **[docs/RIGHT_WIDGET_ALGORITHM.md](docs/RIGHT_WIDGET_ALGORITHM.md)** - Полное описание алгоритма работы правого виджета в режиме Dialog Extraction (гибридный поиск, извлечение характеристик, контекст)
+- **[docs/COMPARISON_VECTOR_VS_DIALOG.md](docs/COMPARISON_VECTOR_VS_DIALOG.md)** - Сравнение двух режимов работы виджетов (MySQL Mode vs Dialog Extraction Mode)
+- **[docs/MESSAGE_FLOW.md](docs/MESSAGE_FLOW.md)** - Полный поток обработки сообщения от пользователя до ответа AI (Frontend → WebSocket → Backend → AI Service)
+- **[docs/DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md](docs/DIALOG_EXTRACTION_CLASSIFICATION_STAGE.md)** - Детальное описание этапа классификации намерений пользователя
+
+---
+
+### 🔧 Генерация эмбеддингов
+
+#### Теоретическая база
+- **[docs/EMBEDDINGS_GENERATION_GUIDE.md](docs/EMBEDDINGS_GENERATION_GUIDE.md)** - Подробное руководство по генерации эмбеддингов (архитектура, процесс, структурирование данных, коллекции Qdrant)
+- **[docs/EMBEDDINGS_SCRIPTS_REFERENCE.md](docs/EMBEDDINGS_SCRIPTS_REFERENCE.md)** - Краткий справочник всех скриптов генерации эмбеддингов с параметрами
+- **[docs/script_launch_order.md](docs/script_launch_order.md)** - Порядок запуска скриптов для первоначальной настройки
+
+#### Практические инструкции
+- **[scripts/yandexgpt/info/GENERATE_COLLECTIONS_GUIDE.md](scripts/yandexgpt/info/GENERATE_COLLECTIONS_GUIDE.md)** - Практическое руководство по генерации коллекций эмбеддингов (пошаговые команды запуска)
+- **[scripts/yandexgpt/info/EXTRACT_CHARACTERISTICS_GUIDE.md](scripts/yandexgpt/info/EXTRACT_CHARACTERISTICS_GUIDE.md)** - Извлечение характеристик товаров из неструктурированных описаний
+- **[scripts/yandexgpt/info/EXTERNAL_CHARACTERISTICS_GUIDE.md](scripts/yandexgpt/info/EXTERNAL_CHARACTERISTICS_GUIDE.md)** - Использование внешних источников характеристик для поиска
+- **[scripts/yandexgpt/info/ENHANCED_EXTRACTION_PROMPT.md](scripts/yandexgpt/info/ENHANCED_EXTRACTION_PROMPT.md)** - Расширенный промпт для извлечения 13 характеристик товаров
+
+---
+
+### 🔍 Гибридный поиск
+
+#### Теория и практика
+- **[scripts/yandexgpt/info/README_HYBRID.md](scripts/yandexgpt/info/README_HYBRID.md)** - Подробное описание гибридного поиска (векторный + BM25), архитектура, настройка, примеры
+- **[scripts/yandexgpt/info/SEARCH_FULL_HYBRID_GUIDE.md](scripts/yandexgpt/info/SEARCH_FULL_HYBRID_GUIDE.md)** - Практическое руководство по использованию скрипта гибридного поиска
+- **[scripts/yandexgpt/info/VECTOR_SEARCH_ROLE.md](scripts/yandexgpt/info/VECTOR_SEARCH_ROLE.md)** - Роль векторного поиска в гибридной системе
+
+---
+
+### 🧪 Тестирование
+
+#### A/B тестирование
+- **[docs/AB_TEST_GUIDE.md](docs/AB_TEST_GUIDE.md)** - Полное руководство по A/B тестированию MySQL vs Vector Search (запуск, метрики, troubleshooting)
+
+#### Тестирование скриптов
+- **[scripts/yandexgpt/info/TESTING.md](scripts/yandexgpt/info/TESTING.md)** - Общее руководство по тестированию YandexGPT скриптов
+- **[scripts/yandexgpt/info/BATCH_TEST_GUIDE.md](scripts/yandexgpt/info/BATCH_TEST_GUIDE.md)** - Пакетное тестирование с внешними характеристиками
+
+#### Тестирование диалогового извлечения
+- **[scripts/prompts/README.md](scripts/prompts/README.md)** - Обзор тестирования диалогового извлечения с классификацией
+- **[scripts/prompts/LAUNCH_GUIDE.md](scripts/prompts/LAUNCH_GUIDE.md)** - Подробное руководство по запуску всех режимов тестирования
+- **[scripts/prompts/TESTING_GUIDE.md](scripts/prompts/TESTING_GUIDE.md)** - Детальное руководство по тестированию функциональности
+- **[scripts/prompts/BATCH_TESTING_GUIDE.md](scripts/prompts/BATCH_TESTING_GUIDE.md)** - Пакетное тестирование сценариев
+
+---
+
+### 🛠️ Утилиты и служебные скрипты
+
+- **[scripts/yandexgpt/info/UTILITY_SCRIPTS_GUIDE.md](scripts/yandexgpt/info/UTILITY_SCRIPTS_GUIDE.md)** - Служебные скрипты для диагностики и обслуживания (экспорт данных, проверка коллекций, очистка)
+- **[scripts/yandexgpt/info/EXPORT_GUIDE.md](scripts/yandexgpt/info/EXPORT_GUIDE.md)** - Экспорт данных из Qdrant для анализа
+- **[scripts/yandexgpt/info/DUPLICATES_GUIDE.md](scripts/yandexgpt/info/DUPLICATES_GUIDE.md)** - Автоматическая фильтрация дубликатов при генерации эмбеддингов
+
+---
+
+### 📖 Теоретические материалы
+
+- **[scripts/yandexgpt/info/DIALOG_EXTRACTION_STRATEGY.md](scripts/yandexgpt/info/DIALOG_EXTRACTION_STRATEGY.md)** - Стратегия извлечения характеристик из пользовательского диалога
+- **[scripts/yandexgpt/info/README.md](scripts/yandexgpt/info/README.md)** - Общий обзор всех скриптов YandexGPT с описанием назначения и использования
+
+---
+
+### 📋 Полные индексы
+
+Для полной навигации по документации используйте:
+- **[docs/INDEX.md](docs/INDEX.md)** - Центральный индекс всей документации проекта
+- **[docs/README.md](docs/README.md)** - Подробный каталог с описанием каждого документа
 
 ---
 
@@ -198,7 +275,7 @@
 При возникновении проблем:
 1. Проверьте [docs/CHECK_STATUS.md](docs/CHECK_STATUS.md)
 2. Проверьте логи: `backend/logs/`
-3. См. [docs/STARTUP_GUIDE_NO_DOCKER.md](docs/STARTUP_GUIDE_NO_DOCKER.md) - раздел "Устранение проблем"
+3. См. [docs/QUICK_START_NO_DOCKER.md](docs/QUICK_START_NO_DOCKER.md) и [docs/CHECK_STATUS.md](docs/CHECK_STATUS.md) для диагностики проблем
 
 ---
 

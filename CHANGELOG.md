@@ -110,7 +110,7 @@
 ### Основные документы:
 - [docs/README.md](docs/README.md) - индекс всей документации
 - [docs/RIGHT_WIDGET_ALGORITHM.md](docs/RIGHT_WIDGET_ALGORITHM.md) - алгоритм работы правого виджета
-- [docs/STARTUP_GUIDE_NO_DOCKER.md](docs/STARTUP_GUIDE_NO_DOCKER.md) - подробная инструкция по запуску
+- [docs/QUICK_START_NO_DOCKER.md](docs/QUICK_START_NO_DOCKER.md) - быстрый запуск без Docker
 - [docs/EMBEDDINGS_GENERATION_GUIDE.md](docs/EMBEDDINGS_GENERATION_GUIDE.md) - генерация эмбеддингов
 
 ### Полный список документов:

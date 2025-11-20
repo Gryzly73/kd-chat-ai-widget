@@ -49,7 +49,7 @@
 
 📖 **Подробные инструкции:**
 - [Быстрый запуск без Docker](docs/QUICK_START_NO_DOCKER.md) - краткая инструкция в 5 шагов
-- [Подробная инструкция по запуску](docs/STARTUP_GUIDE_NO_DOCKER.md) - детальное руководство со всеми шагами
+- [Проверка статуса сервисов](docs/CHECK_STATUS.md) - проверка работы всех компонентов
 
 ## Сервисы
 
@@ -124,10 +124,7 @@ npm run build:widget
 ### Запуск и настройка проекта
 
 - **[Быстрый запуск без Docker](docs/QUICK_START_NO_DOCKER.md)** - запуск в 5 шагов
-- **[Подробная инструкция по запуску](docs/STARTUP_GUIDE_NO_DOCKER.md)** - детальное руководство со всеми шагами, troubleshooting
 - **[Проверка статуса сервисов](docs/CHECK_STATUS.md)** - проверка работы всех компонентов
-- **[Проверка логов MySQL виджета](docs/CHECK_MYSQL_WIDGET_LOGS.md)** - отладка левого виджета
-- **[Сборка виджета](docs/BUILD_WIDGET_SIMPLE.md)** - инструкция по сборке frontend виджета
 
 ### Генерация эмбеддингов для векторного поиска
 
@@ -154,7 +151,6 @@ python -m scripts.yandexgpt.embeddings.generate_embeddings_comprehensive
 
 ### A/B тестирование
 
-- **[Быстрый старт A/B тестирования](docs/QUICK_START_AB_TEST.md)** - запуск A/B тестирования за 5 минут
 - **[Полное руководство по A/B тестированию](docs/AB_TEST_GUIDE.md)** - детальное описание MySQL vs Vector Search
 
 ### Архитектура и алгоритмы
